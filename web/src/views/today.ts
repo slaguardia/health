@@ -1,10 +1,10 @@
 import type { View } from "@brainbot/web-toolkit/shell";
 import { button } from "@brainbot/web-toolkit/components";
 import { api, send, type Direction, type Entry, type Food, type Meal, type Nutrient, type Overview, type Progress } from "../api";
-import { addDays, amt, cap, day, h, longDay, num, todayIso } from "../fmt";
+import { addDays, amt, cap, day, h, longDay, num, todayIso, weekStart } from "../fmt";
 import { editable, parseNum } from "../edit";
 import { icon } from "../icons";
-import { grid3, list, muted, progress, removeBtn, section, tile, tiles, type Tone } from "../ui";
+import { progress, removeBtn, section, tile, tiles, type Tone } from "../ui";
 
 export const MEALS: Meal[] = ["breakfast", "lunch", "dinner", "snack"];
 export const DIRECTION: Record<Direction, string> = { at_least: "at least", at_most: "at most", about: "about" };
@@ -15,52 +15,35 @@ const MAIN = [
   { key: "fat", icon: "drop", tone: "link" },
 ] as const;
 
-const greeting = () => {
-  const hr = new Date().getHours();
-  return hr < 5 ? "Up late" : hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
-};
-
-/** Today ("") or another day ("day/2026-11-02"): intake against targets, what was eaten, and quick re-logging. */
-export const TodayView = (): View => ({
+/** One day of a baseline week ("day/2026-11-02"): what was eaten, and logging it. */
+export const DayView = (): View => ({
   async mount(el) {
     const date = location.hash.match(/^#day\/(\d{4}-\d{2}-\d{2})/)?.[1] ?? todayIso();
-    const isToday = date === todayIso();
     const [o, d, ns, foods] = await Promise.all([api.overview(date), api.day(date), api.nutrients(), api.foods()]);
     const unit = new Map(ns.map((n) => [n.key, n.unit]));
     const name = new Map(ns.map((n) => [n.key, n.name]));
     const target = new Map(o.targets.map((t) => [t.nutrient, t]));
-
-    const kcal = o.totals.calories ?? 0, kt = target.get("calories");
-    const lede = !o.entries ? (isToday ? "Nothing logged yet today. Tap a recent food below, or send Claude a photo of a label." : "Nothing logged that day.")
-      : `${num(kcal)} kcal${kt ? ` of ${num(kt.amount)}` : ""} and ${num(o.totals.protein ?? 0)} g protein across ${o.entries} entr${o.entries === 1 ? "y" : "ies"}.`;
+    const lede = !o.entries ? "Nothing logged this day. Tap a recent food below, or tell Claude what you ate."
+      : `${o.entries} entr${o.entries === 1 ? "y" : "ies"}.`;
 
     el.replaceChildren(
+      h("a", { class: "fn-back", href: "#food" }, icon("left", 14), ` Week of ${day(weekStart(date))}`),
       h("header", { class: "fn-hello" },
-        h("div", {}, h("p", { class: "fn-date" }, longDay(date)), h("h1", {}, isToday ? `${greeting()} 👋` : day(date)), h("p", { class: "fn-lede" }, lede)),
+        h("div", {}, h("h1", {}, longDay(date)), h("p", { class: "fn-lede" }, lede)),
         dayNav(date)),
       tiles(...MAIN.map((m) => {
         const t = target.get(m.key);
         return tile({ label: name.get(m.key) ?? cap(m.key), value: amt(o.totals[m.key] ?? 0, unit.get(m.key) ?? ""), icon: m.icon, tone: m.tone,
           sub: t ? `${DIRECTION[t.direction]} ${amt(t.amount, t.unit)}` : "no target" });
       })),
-      section(h("span", {}, icon("target", 16), " Targets"), ...targetRows(o.targets, ns)),
-      section(h("span", {}, icon("apple", 16), isToday ? " Eaten today" : " Eaten"), ...eaten(d.entries)),
+      section(h("span", {}, icon("apple", 16), " Eaten"), ...eaten(d.entries)),
       section(h("span", {}, icon("bolt", 16), " Log it again"), quickLog(o, date), logOther(foods, date)),
-      grid3(
-        section(h("span", {}, icon("flask", 16), " Latest labs"), latestLabs(o)),
-        section(h("span", {}, icon("file", 16), " Documents"), o.unfiled_documents
-          ? h("p", {}, h("a", { href: "#documents" }, `${o.unfiled_documents} not filed yet`), muted(". Ask Claude to file them."))
-          : list([], "Everything uploaded is filed."), h("a", { class: "fn-more", href: "#documents" }, "Upload a label or report →")),
-        section(h("span", {}, icon("clock", 16), " Recent changes"), list(o.activity.slice(0, 5).map((a) =>
-          h("span", { class: "fn-li" }, h("span", {}, h("span", { class: "fn-clamp", title: a.summary }, a.summary), h("small", {}, day(a.at))))), "No changes yet."),
-          h("a", { class: "fn-more", href: "#log" }, "Full log →")),
-      ),
     );
   },
 });
 
 function dayNav(date: string): HTMLElement {
-  const go = (d: string) => { location.hash = d === todayIso() ? "#" : `#day/${d}`; };
+  const go = (d: string) => { location.hash = `#day/${d}`; };
   const prev = h("button", { class: "tk-btn fn-iconbtn", "aria-label": "Previous day", title: "Previous day" }, icon("left", 16));
   const next = h("button", { class: "tk-btn fn-iconbtn", "aria-label": "Next day", title: "Next day" }, icon("right", 16));
   const pick = h("input", { type: "date", class: "fn-input", "aria-label": "Pick a day", value: date });
@@ -81,7 +64,7 @@ export function targetTone(p: Progress): Tone {
 }
 
 /** One bar per target, each amount editable, plus a form to add another. */
-function targetRows(ps: Progress[], ns: Nutrient[]): (HTMLElement | null)[] {
+export function targetRows(ps: Progress[], ns: Nutrient[]): (HTMLElement | null)[] {
   const rows = ps.map((p) => {
     const words = p.direction === "at_most"
       ? (p.total > p.amount ? `${amt(p.total - p.amount, p.unit)} over` : `${amt(p.remaining, p.unit)} to spare`)
@@ -176,15 +159,4 @@ function logOther(foods: Food[], date: string): HTMLElement {
     } catch (e) { alert((e as Error).message); }
   } });
   return h("div", { class: "fn-row fn-addrow" }, pick, opts, servings, h("span", { class: "fn-muted" }, "servings"), meal, add);
-}
-
-function latestLabs(o: Overview): HTMLElement {
-  const d = o.latest_draw;
-  if (!d) return h("div", {}, h("p", { class: "fn-muted" }, "No lab results yet."), h("a", { class: "fn-more", href: "#labs" }, "Labs →"));
-  return h("div", {},
-    h("p", { class: "fn-draw" }, h("b", {}, day(d.drawn_on)), d.lab ? ` · ${d.lab}` : "", ` · ${d.results} result${d.results === 1 ? "" : "s"}`),
-    list(d.out_of_range.map((r) => h("span", { class: "fn-li" }, h("a", { href: `#marker/${r.marker_id}` }, r.marker),
-      h("b", { class: "fn-num fn-out" }, `${r.value_text ?? num(r.value)} ${r.unit ?? ""}`, h("small", {}, r.ref_text ? `range ${r.ref_text}` : "flagged")))),
-      "Everything within the report's ranges."),
-    h("a", { class: "fn-more", href: "#labs" }, "All markers →"));
 }

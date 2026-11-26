@@ -114,6 +114,29 @@ export function dailySeries(days: number, end = today()) {
   return { from, to: end, days_logged: series.length, average: rounded(avg), series };
 }
 
+/** The Monday on or before a date: weeks run Monday to Sunday. */
+export const weekStart = (iso: string) => daysBefore(iso, (new Date(`${iso}T12:00:00`).getDay() + 6) % 7);
+
+/** One baseline week: each of its seven days (null when nothing was logged), the average over logged days, and that average against each target. */
+export function week(start: string) {
+  start = weekStart(start);
+  const end = daysBefore(start, -6);
+  const s = dailySeries(7, end);
+  const by = new Map(s.series.map((p) => [p.date, p.totals]));
+  const days = Array.from({ length: 7 }, (_, i) => { const date = daysBefore(start, -i); return { date, totals: by.get(date) ?? null }; });
+  return { start, end, days_logged: s.days_logged, average: s.average, days, targets: targets().map((t) => progress(t, s.average[t.nutrient] ?? 0)) };
+}
+
+/** Every week with anything logged, newest first: how many days and the average over them. */
+export function weeks(limit = 52) {
+  const dates = (db().prepare("SELECT DISTINCT date FROM food_log ORDER BY date DESC").all() as { date: string }[]).map((d) => d.date);
+  const starts = [...new Set(dates.map(weekStart))].slice(0, limit);
+  return starts.map((start) => {
+    const s = dailySeries(7, daysBefore(start, -6));
+    return { start, end: s.to, days_logged: s.days_logged, average: s.average };
+  });
+}
+
 /** Foods logged recently, most-logged first, with the servings and meal last used: the quick re-log list. */
 export function recentFoods(limit = 12, end = today()) {
   const rows = db().prepare(

@@ -24,13 +24,15 @@ is stored and backed up. Every change goes in an activity log.
 
 ## What it shows
 
-- **Today:** calories, protein, carbs and fat so far; a bar per target (calories
-  about 2,400, protein at least 150 g, sodium at most 2,300 mg, whatever you set);
-  what you ate by meal, editable in place; one-tap re-logging of the foods you
-  log most; the latest lab draw with anything outside its printed range. Arrows
-  step back through earlier days.
-- **Food:** daily averages over 7, 30, 90 or 365 days, a bar chart of any
-  nutrient per day against its target, and the library of saved foods. Each
+- **Check-in (home):** what's waiting on you and where things stand: open care
+  to-dos, anything outside range on the latest lab draw, the latest baseline
+  week's daily averages against your targets, and your supplement routine.
+- **Food:** baseline weeks. Instead of logging every day, log a week of what you
+  eat now and then (easy when you meal prep) and see that week's daily averages
+  against targets you set (calories about 2,400, protein at least 150 g, sodium
+  at most 2,300 mg, whatever you choose), each day's totals, and every past
+  baseline week to compare. A day's page shows what you ate by meal, editable in
+  place, with one-tap re-logging. Below that, the library of saved foods; each
   food's page shows every value with its source (label photo, USDA, web page or
   typed in) and when it was logged.
 - **Labs:** every marker grouped by panel, charted over time against the range
@@ -110,6 +112,8 @@ Everything the UI does goes through these, so an agent can do the same.
 GET    /api/overview[?date=]             today's totals vs targets, 7-day average, recent foods, latest draw, unfiled count
 GET    /api/day/:date                    entries with what each contributed, totals, progress per target
 GET    /api/trends?days=30[&end=]        daily totals for logged days, averages, targets
+GET    /api/weeks                        every week with food logged (Monday start): days logged, daily averages; targets
+GET    /api/weeks/:start                 one week: each day's totals (null if not logged), average, progress per target
 GET    /api/nutrients | POST {key, name, unit}
 GET    /api/foods[?archived=1] | GET /api/foods/:id
 POST   /api/foods                        {name, brand?, serving_size?, serving_grams?, …, nutrients: {key: amount}, source: {kind, document_id? | fdc_id? | url?, note?}}
@@ -142,7 +146,7 @@ add `https://<host>/mcp/<key>` as a custom connector in claude.ai, or run
 `claude mcp add --transport http health https://<host>/mcp --header "Authorization: Bearer <key>"`
 for Claude Code.
 
-Tools: `get_overview`, `get_day`, `get_nutrition_trends`, `list_nutrients`,
+Tools: `get_overview`, `get_day`, `get_nutrition_trends`, `list_baseline_weeks`, `get_baseline_week`, `list_nutrients`,
 `list_foods`, `get_food`, `list_markers`, `get_lab_history`, `list_lab_draws`,
 `get_recent_changes` to read; `log_food`, `update_log_entry`, `add_food`,
 `update_food`, `add_nutrient`, `set_target`, `add_marker`, `add_marker_alias`,

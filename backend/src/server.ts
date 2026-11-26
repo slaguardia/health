@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import express, { NextFunction, Request, Response } from "express";
 import { db, filesDir, logActivity } from "./store";
-import { dailySeries, day, draws, food, foods, markerHistory, markers, nutrients, overview, progress, targets, today } from "./calc";
+import { dailySeries, day, draws, food, foods, markerHistory, markers, nutrients, overview, progress, targets, today, week, weeks } from "./calc";
 import { listBackups, runBackup } from "./backup";
 import { handleMcp } from "./mcp";
 import { createKey, listKeys, revokeKey } from "./keys";
@@ -215,6 +215,8 @@ export function createApp() {
     const days = req.query.days ? Math.min(730, Math.max(1, Math.round(num(req.query.days, "days")))) : 30;
     res.json({ ...dailySeries(days, req.query.end ? date(req.query.end, "end") : today()), targets: targets() });
   }));
+  app.get("/api/weeks", (_req, res) => res.json({ weeks: weeks(), targets: targets() }));
+  app.get("/api/weeks/:start", wrap((req, res) => res.json(week(date(req.params.start, "start")))));
   app.get("/api/nutrients", (_req, res) => res.json({ nutrients: nutrients() }));
   app.get("/api/foods", (req, res) => res.json({ foods: foods(req.query.archived === "1") }));
   app.get("/api/foods/:id", (req, res) => {

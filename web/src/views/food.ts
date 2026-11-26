@@ -1,60 +1,76 @@
 import type { View } from "@brainbot/web-toolkit/shell";
 import { button, table } from "@brainbot/web-toolkit/components";
-import { api, send, type Food, type FoodDetail, type Nutrient, type Source, type Trends } from "../api";
-import { amt, cap, day, h, num, shortDay, todayIso } from "../fmt";
-import { barChart } from "../chart";
+import { api, send, type Food, type FoodDetail, type Nutrient, type Source, type Week, type WeekSummary } from "../api";
+import { addDays, amt, cap, day, h, num, shortDay, todayIso, weekStart } from "../fmt";
 import { editable, parseNum } from "../edit";
 import { icon } from "../icons";
-import { muted, pageHead, removeBtn, section, tile, tiles, withTip } from "../ui";
-import { DIRECTION } from "./today";
+import { muted, pageHead, section, tile, tiles, withTip } from "../ui";
+import { DIRECTION, targetRows } from "./today";
 
-// Kept across live refreshes, so a re-render doesn't reset the chart you were looking at.
-let windowDays = 30;
-let shown = "calories";
+// Kept across live refreshes, so a re-render doesn't jump to another week.
+let weekOf: string | null = null;
 let showArchived = false;
 
-/** Trends over time, then the library of saved foods. */
+/** Baseline weeks (a week of meal prep logged to see what normal looks like), then the library of saved foods. */
 export const FoodView = (): View => ({
   async mount(el) {
-    const [t, foods, ns] = await Promise.all([api.trends(windowDays, todayIso()), api.foods(showArchived), api.nutrients()]);
+    const [all, foods, ns] = await Promise.all([api.weeks(), api.foods(showArchived), api.nutrients()]);
+    const w = await api.week(weekOf ?? all.weeks[0]?.start ?? weekStart(todayIso()));
     el.replaceChildren(
-      pageHead("Food", "What you've eaten over time against your targets, and every food you've saved, with where each value came from."),
-      ...trends(t, ns),
+      pageHead("Food", "Log a week of what you eat now and then, as a baseline. Since you meal prep, a week is mostly the same few meals. Averages count only the days you logged."),
+      ...weekView(w, ns),
+      pastWeeks(all.weeks, w.start) ?? "",
       library(foods),
       addFood(ns),
     );
   },
 });
 
-function trends(t: Trends, ns: Nutrient[]): HTMLElement[] {
+function weekView(w: Week, ns: Nutrient[]): HTMLElement[] {
   const unit = new Map(ns.map((n) => [n.key, n.unit]));
-  const target = new Map(t.targets.map((x) => [x.nutrient, x]));
-  const pickDays = h("select", { class: "fn-input", "aria-label": "Window" }, ...[7, 30, 90, 365].map((d) =>
-    h("option", { value: String(d), ...(d === windowDays ? { selected: "" } : {}) }, d === 365 ? "Last year" : `Last ${d} days`)));
-  pickDays.addEventListener("change", () => { windowDays = Number(pickDays.value); rerender(); });
-  // Only nutrients that show up in the window (or have a target) are worth charting.
-  const present = ns.filter((n) => n.key in t.average || target.has(n.key));
-  if (!present.some((n) => n.key === shown)) shown = present[0]?.key ?? "calories";
-  const pickNutrient = h("select", { class: "fn-input", "aria-label": "Nutrient" }, ...present.map((n) =>
-    h("option", { value: n.key, ...(n.key === shown ? { selected: "" } : {}) }, n.name)));
-  pickNutrient.addEventListener("change", () => { shown = pickNutrient.value; rerender(); });
-
+  const target = new Map(w.targets.map((x) => [x.nutrient, x]));
+  const go = (start: string) => { weekOf = start; rerender(); };
+  const prev = h("button", { class: "tk-btn fn-iconbtn", "aria-label": "Previous week", title: "Previous week" }, icon("left", 16));
+  const next = h("button", { class: "tk-btn fn-iconbtn", "aria-label": "Next week", title: "Next week" }, icon("right", 16));
+  prev.addEventListener("click", () => go(addDays(w.start, -7)));
+  next.addEventListener("click", () => go(addDays(w.start, 7)));
+  const thisWeek = weekStart(todayIso());
+  const now = w.start === thisWeek ? null : h("button", { class: "tk-btn" }, "This week");
+  now?.addEventListener("click", () => go(thisWeek));
   const avgTile = (key: string, label: string, ic: string) => {
     const tg = target.get(key);
-    return tile({ label: `${label}, daily average`, value: amt(t.average[key] ?? 0, unit.get(key) ?? ""), icon: ic,
+    return tile({ label: `${label}, daily average`, value: w.days_logged ? amt(w.average[key] ?? 0, unit.get(key) ?? "") : "—", icon: ic,
       sub: tg ? `target ${DIRECTION[tg.direction]} ${amt(tg.amount, tg.unit)}` : undefined, tone: "accent" });
   };
-  const tg = target.get(shown) ?? null;
-  const name = ns.find((n) => n.key === shown)?.name ?? shown;
+  const f = (t: Record<string, number> | null, k: string) => (t ? amt(t[k] ?? 0, unit.get(k) ?? "") : "—");
   return [
-    h("div", { class: "fn-row fn-controls" }, pickDays, h("span", { class: "fn-muted" }, `${t.days_logged} day${t.days_logged === 1 ? "" : "s"} logged, ${shortDay(t.from)} to ${shortDay(t.to)}. Averages count logged days only.`)),
+    h("div", { class: "fn-row fn-controls" }, prev, h("strong", {}, `Week of ${day(w.start)}`), next, now,
+      h("span", { class: "fn-muted" }, `${w.days_logged} of 7 days logged`)),
     tiles(avgTile("calories", "Calories", "flame"), avgTile("protein", "Protein", "egg"), avgTile("carbs", "Carbs", "wheat"), avgTile("fat", "Fat", "drop")),
-    section(h("span", { class: "fn-grow" }, `${name} per day`, pickNutrient),
-      t.series.length
-        ? barChart(t.series.map((p) => ({ label: shortDay(p.date), title: day(p.date), value: p.totals[shown] ?? 0 })), { unit: unit.get(shown) ?? "", target: tg })
-        : muted("Nothing logged in this window."),
-      tg ? h("p", { class: "fn-muted fn-legendline" }, h("i", { class: "fn-target-key" }), ` Target: ${DIRECTION[tg.direction]} ${amt(tg.amount, tg.unit)}`) : null),
+    section("The week, day by day", table({
+      columns: ["Day", "Calories", "Protein", "Carbs", "Fat"],
+      rows: w.days.map((d) => [
+        h("a", { href: `#day/${d.date}` }, weekday(d.date), d.totals ? null : h("small", { class: "fn-sub" }, "Not logged")),
+        f(d.totals, "calories"), f(d.totals, "protein"), f(d.totals, "carbs"), f(d.totals, "fat"),
+      ]),
+    })),
+    section(h("span", {}, icon("target", 16), " Targets, against this week's daily average"), ...targetRows(w.targets, ns)),
   ];
+}
+
+const weekday = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+
+/** Every week with anything logged, to compare baselines over time. */
+function pastWeeks(weeks: WeekSummary[], shown: string): HTMLElement | null {
+  if (!weeks.length) return null;
+  return section(`Baseline weeks (${weeks.length})`, table({
+    columns: ["Week of", "Days logged", "Calories", "Protein", "Carbs", "Fat"],
+    rows: weeks.map((x) => {
+      const pick = h("a", { href: "#food", class: x.start === shown ? "fn-strong" : "" }, day(x.start));
+      pick.addEventListener("click", (e) => { e.preventDefault(); weekOf = x.start; rerender(); });
+      return [pick, `${x.days_logged} of 7`, amt(x.average.calories ?? 0, "kcal"), amt(x.average.protein ?? 0, "g"), amt(x.average.carbs ?? 0, "g"), amt(x.average.fat ?? 0, "g")];
+    }),
+  }));
 }
 
 const rerender = () => window.dispatchEvent(new Event("fn-rerender"));

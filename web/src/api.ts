@@ -30,6 +30,8 @@ export type FoodDetail = Omit<Food, "times_logged" | "last_logged" | "source_kin
   recent_log: { id: number; date: string; meal: Meal | null; servings: number }[];
 };
 export type Trends = { from: string; to: string; days_logged: number; average: Totals; series: { date: string; totals: Totals }[]; targets: Target[] };
+export type WeekSummary = { start: string; end: string; days_logged: number; average: Totals };
+export type Week = WeekSummary & { days: { date: string; totals: Totals | null }[]; targets: Progress[] };
 export type Range = "low" | "high" | "flagged" | "in" | "unknown";
 export type LabResult = {
   id: number; drawn_on: string; lab: string; marker_id: string; name_on_report: string | null; value: number | null; value_text: string | null;
@@ -71,6 +73,8 @@ export const api = {
   overview: (date?: string) => get<Overview>(`/api/overview${date ? `?date=${date}` : ""}`),
   day: (date: string) => get<Day>(`/api/day/${date}`),
   trends: (days: number, end: string) => get<Trends>(`/api/trends?days=${days}&end=${end}`),
+  weeks: () => get<{ weeks: WeekSummary[]; targets: Target[] }>("/api/weeks"),
+  week: (start: string) => get<Week>(`/api/weeks/${start}`),
   nutrients: () => get<{ nutrients: Nutrient[] }>("/api/nutrients").then((d) => d.nutrients),
   foods: (archived = false) => get<{ foods: Food[] }>(`/api/foods${archived ? "?archived=1" : ""}`).then((d) => d.foods),
   food: (id: number) => get<FoodDetail>(`/api/foods/${id}`),

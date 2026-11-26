@@ -410,3 +410,5 @@ a.fn-srclink:hover .fn-src { filter: brightness(1.2); }
 .fn-me-done { margin-top: 16px; }
 .fn-me-memory { grid-template-columns: minmax(0, 1fr) auto; }
 .fn-me .fn-edit-empty { color: var(--fg-faint) !important; font-style: italic; }
+.fn-strong { font-weight: 700; color: var(--accent) !important; }
+.fn-grid2.fn-top { align-items: start; }

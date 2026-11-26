@@ -32,6 +32,8 @@ export const addDays = (iso: string, n: number) => {
   d.setDate(d.getDate() + n);
   return d.toLocaleDateString("en-CA");
 };
+/** The Monday on or before a date: weeks run Monday to Sunday. */
+export const weekStart = (iso: string) => addDays(iso, -((new Date(`${iso}T12:00:00`).getDay() + 6) % 7));
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function h<K extends keyof HTMLElementTagNameMap>(

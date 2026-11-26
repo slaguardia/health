@@ -117,6 +117,9 @@ function server(): McpServer {
       "Then record_lab_results once for the whole report with drawn_on (the collection date, not the report date), lab, document_id, and for each result: name_on_report as printed, value, unit, the printed reference range (ref_low/ref_high and ref_text) and any flag the lab printed. Copy values exactly; don't convert units.\n" +
       "4. mark_document_filed with exactly what it changed (e.g. 'Food #12 Chobani Greek yogurt: 11 values from label' or '24 results from Quest, 2026-10-14; 2 outside range: LDL, vitamin D').\n" +
       "5. Tell them in a few lines what it was and what changed; for labs, list any result outside its printed range and how it compares to the last time that marker was drawn.\n\n" +
+      "Check-ins: the owner doesn't log food every day. Now and then they log a whole week of what they eat (mostly meal prep) as a baseline. " +
+      "When they ask how they're doing, read get_about_me, get_overview (latest lab draw, unfiled documents), list_baseline_weeks and get_baseline_week for the latest one, and list_supplements; " +
+      "answer briefly with open care to-dos, anything outside range on the last draw, the latest baseline week's daily averages against their targets, and at most one next step. Never nag about days not logged.\n\n" +
       "Logging food: list_foods (or get_overview's recent_foods) for the id, then log_food with servings (convert grams with serving_grams). Not saved yet? Find the values (label, USDA or the maker's page), add_food with its source, then log it. " +
       "Targets are the owner's own; only set_target when they give you a number.\n\n" +
       "Supplements: list_supplements is the routine they and their practitioner set, grouped by time of day. Record changes they tell you about with add_supplement or update_supplement " +
@@ -125,10 +128,20 @@ function server(): McpServer {
 
   // --- reads ---
   s.registerTool("get_overview", {
-    description: "Start here. Today's intake against their targets, the last 7 days' average, foods they log most (for quick re-logging), the latest lab draw with anything outside its printed range, and how many uploaded documents aren't filed yet.",
+    description: "Today's intake against their targets, the last 7 days' average, foods they log most (for quick re-logging), the latest lab draw with anything outside its printed range, and how many uploaded documents aren't filed yet.",
     inputSchema: { date: DATE.optional().describe("Another day instead of today") },
     annotations: { readOnlyHint: true },
   }, ({ date }) => reply(api("GET", `/api/overview${date ? `?date=${date}` : ""}`)));
+  s.registerTool("list_baseline_weeks", {
+    description: "Every week (Monday to Sunday) with any food logged, newest first: days logged and the daily average over those days, plus their targets.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true },
+  }, () => reply(api("GET", "/api/weeks")));
+  s.registerTool("get_baseline_week", {
+    description: "One week: each day's totals (null when nothing was logged), the daily average over logged days, and that average against each target.",
+    inputSchema: { start: DATE.describe("Any day in the week; it's rounded back to the Monday") },
+    annotations: { readOnlyHint: true },
+  }, ({ start }) => reply(api("GET", `/api/weeks/${start}`)));
   s.registerTool("get_day", {
     description: "One day's food log: each entry with what it contributed, the day's totals, and progress against each target.",
     inputSchema: { date: DATE },

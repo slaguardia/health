@@ -3,7 +3,8 @@ import "@brainbot/web-toolkit/components.css";
 import "./style.css";
 import { mountApp, type View } from "@brainbot/web-toolkit/shell";
 import { registerSW } from "@brainbot/web-toolkit/pwa";
-import { TodayView } from "./views/today";
+import { DayView } from "./views/today";
+import { HomeView } from "./views/home";
 import { FoodDetailView, FoodView } from "./views/food";
 import { LabsView, MarkerView } from "./views/labs";
 import { DocumentsView } from "./views/documents";
@@ -15,8 +16,8 @@ import { startLive } from "./live";
 import { icon } from "./icons";
 
 const routes: Record<string, () => View> = {
-  "": TodayView,
-  "day/": TodayView,
+  "": HomeView,
+  "day/": DayView,
   "food": FoodView,
   "food/": FoodDetailView,
   "labs": LabsView,
@@ -32,7 +33,7 @@ mountApp(routes, {
   title: "health",
   layout: "sidebar",
   nav: [
-    { label: "Today", href: "#" },
+    { label: "Check-in", href: "#" },
     { label: "Food", href: "#food" },
     { label: "Labs", href: "#labs" },
     { label: "Supplements", href: "#supplements" },
@@ -45,8 +46,8 @@ mountApp(routes, {
 registerSW();
 decorateChrome();
 
-// Icons on the nav pills + the app icon beside the wordmark, and keep "Today" lit on
-// its routes (the shell doesn't mark the "" route as current), Food on a food, Labs on a marker.
+// Icons on the nav pills + the app icon beside the wordmark, and keep "Check-in" lit on
+// its route (the shell doesn't mark the "" route as current), Food on a food or a day, Labs on a marker.
 function decorateChrome(): void {
   const icons: Record<string, string> = { "#": "home", "#food": "apple", "#labs": "flask", "#supplements": "pill", "#me": "user", "#documents": "file", "#backlog": "list", "#log": "clock" };
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>(".cap-nav a"))) {
@@ -56,6 +57,7 @@ function decorateChrome(): void {
     if (a.getAttribute("href") === "#documents") label.dataset.short = "Docs";
     if (a.getAttribute("href") === "#supplements") label.dataset.short = "Supps";
     if (a.getAttribute("href") === "#me") label.dataset.short = "Me";
+    if (a.getAttribute("href") === "#") label.dataset.short = "Home";
     a.replaceChildren(icon(icons[a.getAttribute("href") ?? ""] ?? "home", 18), label);
   }
   const brand = document.querySelector(".brand");
@@ -63,7 +65,7 @@ function decorateChrome(): void {
   logo.src = "/icon-192.png";
   logo.alt = "";
   brand?.prepend(logo);
-  const lit: [string, RegExp][] = [["#", /^(day\/.*)?$/], ["#food", /^food\//], ["#labs", /^marker\//]];
+  const lit: [string, RegExp][] = [["#", /^$/], ["#food", /^(food|day)\//], ["#labs", /^marker\//]];
   const sync = () => {
     const path = location.hash.replace(/^#/, "");
     for (const [href, re] of lit) document.querySelector(`.cap-nav a[href="${href}"]`)?.classList.toggle("fn-home-on", re.test(path));
