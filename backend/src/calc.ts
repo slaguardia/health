@@ -61,7 +61,8 @@ export function food(id: number) {
      LEFT JOIN documents d ON d.id=s.document_id WHERE s.food_id=? ORDER BY s.id DESC`
   ).all(id);
   const log = db().prepare("SELECT id, date, meal, servings FROM food_log WHERE food_id=? ORDER BY date DESC, id DESC LIMIT 30").all(id);
-  return { ...f, values, sources, recent_log: log };
+  const recipe = db().prepare("SELECT id, name FROM recipes WHERE food_id=?").get(id) ?? null;
+  return { ...f, values, sources, recent_log: log, recipe };
 }
 
 /** A day's entries with what each contributed, and the day's totals. */
@@ -135,6 +136,39 @@ export function weeks(limit = 52) {
     const s = dailySeries(7, daysBefore(start, -6));
     return { start, end: s.to, days_logged: s.days_logged, average: s.average };
   });
+}
+
+// --- recipes ---
+
+/** Every recipe with its portion's values (from its food) and how many ingredients are linked for the nutrition. */
+export function recipes(includeArchived = false) {
+  const rows = db().prepare(
+    `SELECT r.id, r.name, r.kind, r.summary, r.portions, r.prep_time, r.cook_time, r.food_id, r.archived,
+       (SELECT COUNT(*) FROM recipe_items i WHERE i.recipe_id=r.id) AS items,
+       (SELECT COUNT(*) FROM food_log l WHERE l.food_id=r.food_id) AS times_logged
+     FROM recipes r WHERE (@all OR r.archived=0) ORDER BY r.archived, r.kind, r.name COLLATE NOCASE`
+  ).all({ all: includeArchived ? 1 : 0 }) as any[];
+  const per = perServing(rows.map((r) => r.food_id));
+  return rows.map((r) => ({ ...r, per_portion: per.get(r.food_id) ?? {} }));
+}
+
+/** One recipe: everything written, each linked ingredient with what it adds, the batch total and one portion. */
+export function recipe(id: number) {
+  const r = db().prepare("SELECT * FROM recipes WHERE id=?").get(id) as any;
+  if (!r) return null;
+  const items = db().prepare(
+    `SELECT i.*, f.name, f.brand, f.serving_size FROM recipe_items i JOIN foods f ON f.id=i.food_id WHERE i.recipe_id=? ORDER BY i.id`
+  ).all(id) as any[];
+  const per = perServing([r.food_id, ...items.map((i) => i.food_id)]);
+  const batch: Totals = {};
+  const out = items.map((i) => {
+    const n: Totals = {};
+    add(n, per.get(i.food_id) ?? {}, i.servings);
+    add(batch, n, 1);
+    return { ...i, nutrients: rounded(n) };
+  });
+  const log = db().prepare("SELECT COUNT(*) AS n, MAX(date) AS last FROM food_log WHERE food_id=?").get(r.food_id) as { n: number; last: string | null };
+  return { ...r, items: out, batch: rounded(batch), per_portion: per.get(r.food_id) ?? {}, times_logged: log.n, last_logged: log.last };
 }
 
 /** Foods logged recently, most-logged first, with the servings and meal last used: the quick re-log list. */

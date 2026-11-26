@@ -6,6 +6,7 @@ import { editable, parseNum } from "../edit";
 import { icon } from "../icons";
 import { muted, pageHead, section, tile, tiles, withTip } from "../ui";
 import { DIRECTION, targetRows } from "./today";
+import { cookbook } from "./recipe";
 
 // Kept across live refreshes, so a re-render doesn't jump to another week.
 let weekOf: string | null = null;
@@ -14,12 +15,13 @@ let showArchived = false;
 /** Baseline weeks (a week of meal prep logged to see what normal looks like), then the library of saved foods. */
 export const FoodView = (): View => ({
   async mount(el) {
-    const [all, foods, ns] = await Promise.all([api.weeks(), api.foods(showArchived), api.nutrients()]);
+    const [all, foods, ns, recipes] = await Promise.all([api.weeks(), api.foods(showArchived), api.nutrients(), api.recipes()]);
     const w = await api.week(weekOf ?? all.weeks[0]?.start ?? weekStart(todayIso()));
     el.replaceChildren(
       pageHead("Food", "Log a week of what you eat now and then, as a baseline. Since you meal prep, a week is mostly the same few meals. Averages count only the days you logged."),
       ...weekView(w, ns),
       pastWeeks(all.weeks, w.start) ?? "",
+      cookbook(recipes),
       library(foods),
       addFood(ns),
     );
@@ -143,7 +145,7 @@ export const FoodDetailView = (): View => ({
     } });
     const byId = new Map(f.sources.map((s) => [s.id, s]));
     el.replaceChildren(
-      h("a", { class: "fn-back", href: "#food" }, icon("left", 14), " Food"),
+      h("a", { class: "fn-back", href: f.recipe ? `#recipe/${f.recipe.id}` : "#food" }, icon("left", 14), f.recipe ? ` Recipe: ${f.recipe.name}` : " Food"),
       pageHead(f.name, [f.brand, f.serving_size && `per ${f.serving_size}`, f.archived ? "archived" : null].filter(Boolean).join(" · ") || undefined),
       section("Details", h("div", { class: "fn-facts" },
         text("name", "Name"), text("brand", "Brand"), text("serving_size", "Serving (as printed)"), text("serving_grams", "Grams per serving", true),

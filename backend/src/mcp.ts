@@ -2,7 +2,7 @@
 // header) or /mcp/<key> (for claude.ai, whose custom connectors can't send a
 // header). The edge lets /mcp through without the Google login, so the key is
 // the only lock. Tools read the record, make safe edits (log food, save foods
-// with their sources, set targets, record lab results, keep the supplement
+// with their sources, set targets, record lab results, keep the cookbook and the supplement
 // routine, keep About me, care to-dos and memories), file documents the chat
 // was shown into the catalog, and keep the app's backlog. Nothing here deletes,
 // and stored files never leave: a leaked key must not hand over lab reports.
@@ -120,6 +120,8 @@ function server(): McpServer {
       "Check-ins: the owner doesn't log food every day. Now and then they log a whole week of what they eat (mostly meal prep) as a baseline. " +
       "When they ask how they're doing, read get_about_me, get_overview (latest lab draw, unfiled documents), list_baseline_weeks and get_baseline_week for the latest one, and list_supplements; " +
       "answer briefly with open care to-dos, anything outside range on the last draw, the latest baseline week's daily averages against their targets, and at most one next step. Never nag about days not logged.\n\n" +
+      "Recipes: their cookbook. Each recipe has a food for one portion (food_id in list_recipes); when they eat their meal prep, log_food that food_id. " +
+      "A portion's values come from the ingredients linked to saved foods (link_recipe_ingredient, amounts for the whole batch, with portions set); only typed-in values when nothing is linked.\n\n" +
       "Logging food: list_foods (or get_overview's recent_foods) for the id, then log_food with servings (convert grams with serving_grams). Not saved yet? Find the values (label, USDA or the maker's page), add_food with its source, then log it. " +
       "Targets are the owner's own; only set_target when they give you a number.\n\n" +
       "Supplements: list_supplements is the routine they and their practitioner set, grouped by time of day. Record changes they tell you about with add_supplement or update_supplement " +
@@ -215,6 +217,40 @@ function server(): McpServer {
     if (nutrients && !source) return reply(Promise.reject(new Error("Pass source with nutrients, so each value records where it came from.")));
     return reply(api("PATCH", `/api/foods/${id}`, defined({ ...rest, nutrients, source, archived: archived === undefined ? undefined : Number(archived) })));
   });
+  const recipeFields = {
+    kind: z.string().optional().describe("Breakfast, Lunch, Dinner, Main, Side, Sauce / Dressing…"),
+    summary: z.string().optional().describe("One line on what it is"),
+    portions: z.number().positive().optional().describe("How many portions (containers, jars) a batch makes"),
+    prep_time: z.string().optional(), cook_time: z.string().optional(), url: z.string().url().optional().describe("Where the recipe came from"),
+    ingredients: z.string().optional().describe("As written, one per line, amounts included"),
+    method: z.string().optional().describe("One step per line"), notes: z.string().optional().describe("One note per line"),
+  };
+  s.registerTool("list_recipes", {
+    description: "The owner's cookbook (mostly meal prep): each recipe with its kind, portions, its food_id (one portion, for log_food) and that portion's values.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true },
+  }, () => reply(api("GET", "/api/recipes")));
+  s.registerTool("get_recipe", {
+    description: "One recipe in full: ingredients, method and notes as written, the ingredients linked to saved foods with what each adds, the batch total and one portion's values.",
+    inputSchema: { id: z.number().int() },
+    annotations: { readOnlyHint: true },
+  }, ({ id }) => reply(api("GET", `/api/recipes/${id}`)));
+  s.registerTool("add_recipe", {
+    description: "Save a recipe they give you. It gets a food for one portion, so a week of prepped meals is logged with log_food on that food_id. Copy their wording; don't invent amounts.",
+    inputSchema: { name: z.string().min(1), ...recipeFields },
+  }, (a) => reply(api("POST", "/api/recipes", defined(a))));
+  s.registerTool("update_recipe", {
+    description: "Change a recipe's details or text. A text field you pass replaces it whole, so get_recipe first and keep what's there. archived true hides it; it stays in the record.",
+    inputSchema: { id: z.number().int(), name: z.string().optional(), ...recipeFields, archived: z.boolean().optional() },
+  }, ({ id, archived, ...rest }) => reply(api("PATCH", `/api/recipes/${id}`, defined({ ...rest, archived: archived === undefined ? undefined : Number(archived) }))));
+  s.registerTool("link_recipe_ingredient", {
+    description: "Link an ingredient to a saved food with how many of its servings go into the whole batch (convert with serving_grams). Once a recipe has linked ingredients and portions, its portion's values are worked out from them. Save missing foods with add_food first, with a real source.",
+    inputSchema: { recipe_id: z.number().int(), food_id: z.number().int(), servings: z.number().positive().describe("Servings of that food in the whole batch"), note: z.string().optional() },
+  }, ({ recipe_id, ...rest }) => reply(api("POST", `/api/recipes/${recipe_id}/items`, defined(rest))));
+  s.registerTool("update_recipe_ingredient", {
+    description: "Change a linked ingredient's amount or note (its id is in get_recipe's items).",
+    inputSchema: { id: z.number().int(), servings: z.number().positive().optional(), note: z.string().optional() },
+  }, ({ id, ...rest }) => reply(api("PATCH", `/api/recipe-items/${id}`, defined(rest))));
   s.registerTool("add_nutrient", {
     description: "Add a nutrient a label lists that isn't in list_nutrients yet (e.g. magnesium, caffeine).",
     inputSchema: {

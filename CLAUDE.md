@@ -59,6 +59,18 @@ health guide within what they wrote there. Like everything personal, it lives
 only in the database, never in the repo. When asked "what's on the backlog", `GET /api/backlog`; mark an item done with
 `PATCH /api/backlog/:id '{"status":"done"}'` once it ships.
 
+## Food: baseline weeks and recipes
+
+The owner doesn't log food daily: now and then they log a whole week (mostly meal
+prep) as a baseline, so the home page is a check-in, never a calorie counter, and
+nothing should nag about unlogged days. Weeks run Monday to Sunday (`/api/weeks`).
+Each recipe has a food for one portion (`recipes.food_id`) so prepped meals log like
+any food. With ingredients linked (`recipe_items`) and `portions` set, `syncRecipe`
+in `server.ts` writes the portion's values onto that food (source note
+"Worked out from the recipe's linked ingredients"), and re-runs whenever a linked
+food's values change; with nothing linked, the food keeps typed-in values. Link
+ingredients only to foods with real sources; never guess amounts.
+
 ## Changing the app
 
 - Backend: `backend/src/` — `server.ts` (routes), `calc.ts` (every derived

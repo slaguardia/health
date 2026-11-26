@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import express, { NextFunction, Request, Response } from "express";
 import { db, filesDir, logActivity } from "./store";
-import { dailySeries, day, draws, food, foods, markerHistory, markers, nutrients, overview, progress, targets, today, week, weeks } from "./calc";
+import { dailySeries, day, draws, food, foods, markerHistory, markers, nutrients, overview, progress, recipe, recipes, targets, today, week, weeks } from "./calc";
 import { listBackups, runBackup } from "./backup";
 import { handleMcp } from "./mcp";
 import { createKey, listKeys, revokeKey } from "./keys";
@@ -132,6 +132,48 @@ function setNutrients(foodId: number, values: Record<string, unknown>, source: a
     ).run(foodId, k, num(v, k), sourceId);
   }
   return entries.length;
+}
+
+const RECIPE = ["name", "kind", "summary", "portions", "prep_time", "cook_time", "url", "ingredients", "method", "notes", "archived"];
+const RECIPE_ITEM = ["food_id", "servings", "note"];
+/** The note on values a recipe's food gets from its linked ingredients, so they can be told apart and replaced. */
+const FROM_RECIPE = "Worked out from the recipe's linked ingredients, per portion";
+const recipeName = (id: unknown) => (db().prepare("SELECT name FROM recipes WHERE id=?").get(id) as { name: string } | undefined)?.name ?? `#${id}`;
+
+/**
+ * Write a recipe's portion values onto its food: the linked ingredients' total over the portions. With no
+ * linked ingredients (or no portion count) only values worked out earlier are cleared; typed-in ones stay.
+ */
+function syncRecipe(id: number): void {
+  const r = db().prepare("SELECT food_id, portions FROM recipes WHERE id=?").get(id) as { food_id: number; portions: number | null } | undefined;
+  if (!r) return;
+  const old = (db().prepare("SELECT id FROM food_sources WHERE food_id=? AND note=?").all(r.food_id, FROM_RECIPE) as { id: number }[]).map((x) => x.id);
+  const totals = db().prepare(
+    `SELECT n.nutrient, SUM(n.amount * i.servings) AS amount FROM recipe_items i JOIN food_nutrients n ON n.food_id=i.food_id
+     WHERE i.recipe_id=? GROUP BY n.nutrient`
+  ).all(id) as { nutrient: string; amount: number }[];
+  const linked = (db().prepare("SELECT COUNT(*) AS n FROM recipe_items WHERE recipe_id=?").get(id) as { n: number }).n;
+  if (linked && r.portions) {
+    db().prepare("DELETE FROM food_nutrients WHERE food_id=?").run(r.food_id);
+    const sourceId = insert("food_sources", { food_id: r.food_id, kind: "manual", note: FROM_RECIPE });
+    for (const t of totals) db().prepare("INSERT INTO food_nutrients (food_id, nutrient, amount, source_id) VALUES (?, ?, ?, ?)")
+      .run(r.food_id, t.nutrient, Math.round((t.amount / r.portions) * 10) / 10, sourceId);
+  } else if (old.length) {
+    db().prepare(`DELETE FROM food_nutrients WHERE source_id IN (${old.map(() => "?").join(",")})`).run(...old);
+  }
+  if (old.length) db().prepare(`DELETE FROM food_sources WHERE id IN (${old.map(() => "?").join(",")})`).run(...old);
+}
+
+/** Check a recipe item: a saved food that isn't itself a recipe, and a positive amount. */
+function recipeItemFields(body: any, partial = false): Record<string, unknown> {
+  const f = pick(body, RECIPE_ITEM);
+  if (!partial) { need(f.food_id, "food_id"); need(f.servings, "servings"); }
+  if (f.servings !== undefined && !(num(f.servings, "servings") > 0)) throw new Bad("servings must be more than 0");
+  if (f.food_id !== undefined) {
+    if (!db().prepare("SELECT 1 FROM foods WHERE id=?").get(f.food_id)) throw new Bad("food not found");
+    if (db().prepare("SELECT 1 FROM recipes WHERE food_id=?").get(f.food_id)) throw new Bad("a recipe can't be an ingredient; link its ingredients instead");
+  }
+  return f;
 }
 
 /** Find a marker by id or by any name a lab prints for it. */
@@ -280,11 +322,14 @@ export function createApp() {
     const id = Number(req.params.id);
     if (!db().prepare("SELECT 1 FROM foods WHERE id=?").get(id)) throw new Bad("food not found");
     const fields = pick(req.body, FOOD);
+    if (req.body.nutrients && db().prepare("SELECT 1 FROM recipes r JOIN recipe_items i ON i.recipe_id=r.id WHERE r.food_id=?").get(id))
+      throw new Bad("this portion's values come from its recipe's linked ingredients; change those instead");
     let n = 0;
     db().transaction(() => {
       if (Object.keys(fields).length) update("foods", "id", id, { ...fields, updated_at: new Date().toISOString().replace("T", " ").slice(0, 19) });
       n = setNutrients(id, req.body.nutrients, req.body.source);
       if (!Object.keys(fields).length && !n) throw new Bad("nothing to update");
+      if (n) for (const r of db().prepare("SELECT DISTINCT recipe_id FROM recipe_items WHERE food_id=?").all(id) as { recipe_id: number }[]) syncRecipe(r.recipe_id);
     })();
     const parts = [Object.keys(fields).length ? describe(fields) : "", n ? `${Object.entries(req.body.nutrients).map(([k, v]) => `${k} → ${v ?? "—"}`).join(", ")}${req.body.source?.kind ? ` (from ${req.body.source.kind})` : ""}` : ""];
     changed(`Updated food ${foodName(id)}: ${parts.filter(Boolean).join("; ")}`);
@@ -297,6 +342,80 @@ export function createApp() {
     const r = db().prepare("DELETE FROM foods WHERE id=?").run(req.params.id);
     if (!r.changes) throw new Bad("food not found");
     changed(`Removed food ${name}`);
+    res.json({ ok: true });
+  }));
+
+  // --- recipes ---
+  app.get("/api/recipes", (req, res) => res.json({ recipes: recipes(req.query.archived === "1") }));
+  app.get("/api/recipes/:id", (req, res) => {
+    const r = recipe(Number(req.params.id));
+    if (!r) return res.status(404).json({ error: "recipe not found" });
+    res.json(r);
+  });
+  // A new recipe gets its food (one portion), so prepped meals log like any food.
+  app.post("/api/recipes", wrap((req, res) => {
+    const name = String(need(req.body.name, "name")).trim();
+    const f = pick(req.body, RECIPE);
+    if (f.portions != null) num(f.portions, "portions");
+    const id = db().transaction(() => {
+      const foodId = insert("foods", { name, serving_size: "1 portion", notes: "A portion of the recipe of the same name" });
+      if (req.body.nutrients) setNutrients(foodId, req.body.nutrients, req.body.source);
+      return insert("recipes", { ...f, name, food_id: foodId });
+    })();
+    changed(`Added recipe ${name}`);
+    res.status(201).json({ id, food_id: (db().prepare("SELECT food_id FROM recipes WHERE id=?").get(id) as any).food_id });
+  }));
+  app.patch("/api/recipes/:id", wrap((req, res) => {
+    const id = Number(req.params.id);
+    const r = db().prepare("SELECT * FROM recipes WHERE id=?").get(id) as any;
+    if (!r) throw new Bad("recipe not found");
+    const f = pick(req.body, RECIPE);
+    if (f.name !== undefined) need(f.name, "name");
+    if (f.portions != null) num(f.portions, "portions");
+    db().transaction(() => {
+      update("recipes", "id", id, { ...f, updated_at: new Date().toISOString().replace("T", " ").slice(0, 19) });
+      // The portion food follows the recipe's name and archived state.
+      const food = pick(f, ["name", "archived"]);
+      if (Object.keys(food).length) update("foods", "id", r.food_id, food);
+      if ("portions" in f) syncRecipe(id);
+    })();
+    changed(`Updated recipe ${recipeName(id)}: ${Object.keys(f).filter((k) => !["ingredients", "method", "notes", "summary"].includes(k)).length
+      ? describe(Object.fromEntries(Object.entries(f).filter(([k]) => !["ingredients", "method", "notes", "summary"].includes(k)))) : Object.keys(f).join(", ")}`);
+    res.json({ ok: true });
+  }));
+  // Only a recipe whose portion was never logged can go; one with history is archived instead.
+  app.delete("/api/recipes/:id", wrap((req, res) => {
+    const r = db().prepare("SELECT * FROM recipes WHERE id=?").get(req.params.id) as any;
+    if (!r) throw new Bad("recipe not found");
+    if (db().prepare("SELECT 1 FROM food_log WHERE food_id=?").get(r.food_id)) throw new Bad("this recipe has been logged; archive it instead");
+    db().transaction(() => {
+      db().prepare("DELETE FROM recipes WHERE id=?").run(r.id);
+      db().prepare("DELETE FROM foods WHERE id=?").run(r.food_id);
+    })();
+    changed(`Removed recipe ${r.name}`);
+    res.json({ ok: true });
+  }));
+  app.post("/api/recipes/:id/items", wrap((req, res) => {
+    const id = Number(req.params.id);
+    if (!db().prepare("SELECT 1 FROM recipes WHERE id=?").get(id)) throw new Bad("recipe not found");
+    const f = recipeItemFields(req.body);
+    const itemId = db().transaction(() => { const i = insert("recipe_items", { ...f, recipe_id: id }); syncRecipe(id); return i; })();
+    changed(`Linked ${f.servings} × ${foodName(f.food_id)} to recipe ${recipeName(id)}`);
+    res.status(201).json({ id: itemId });
+  }));
+  app.patch("/api/recipe-items/:id", wrap((req, res) => {
+    const item = db().prepare("SELECT * FROM recipe_items WHERE id=?").get(req.params.id) as any;
+    if (!item) throw new Bad("recipe item not found");
+    const f = recipeItemFields(req.body, true);
+    db().transaction(() => { update("recipe_items", "id", item.id, f); syncRecipe(item.recipe_id); })();
+    changed(`Updated ${foodName(item.food_id)} in recipe ${recipeName(item.recipe_id)}: ${describe(f)}`);
+    res.json({ ok: true });
+  }));
+  app.delete("/api/recipe-items/:id", wrap((req, res) => {
+    const item = db().prepare("SELECT * FROM recipe_items WHERE id=?").get(req.params.id) as any;
+    if (!item) throw new Bad("recipe item not found");
+    db().transaction(() => { db().prepare("DELETE FROM recipe_items WHERE id=?").run(item.id); syncRecipe(item.recipe_id); })();
+    changed(`Unlinked ${foodName(item.food_id)} from recipe ${recipeName(item.recipe_id)}`);
     res.json({ ok: true });
   }));
 

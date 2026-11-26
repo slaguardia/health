@@ -6,6 +6,7 @@ import { registerSW } from "@brainbot/web-toolkit/pwa";
 import { DayView } from "./views/today";
 import { HomeView } from "./views/home";
 import { FoodDetailView, FoodView } from "./views/food";
+import { RecipeView } from "./views/recipe";
 import { LabsView, MarkerView } from "./views/labs";
 import { DocumentsView } from "./views/documents";
 import { LogView } from "./views/log";
@@ -20,6 +21,7 @@ const routes: Record<string, () => View> = {
   "day/": DayView,
   "food": FoodView,
   "food/": FoodDetailView,
+  "recipe/": RecipeView,
   "labs": LabsView,
   "marker/": MarkerView,
   "supplements": SupplementsView,
@@ -47,7 +49,7 @@ registerSW();
 decorateChrome();
 
 // Icons on the nav pills + the app icon beside the wordmark, and keep "Check-in" lit on
-// its route (the shell doesn't mark the "" route as current), Food on a food or a day, Labs on a marker.
+// its route (the shell doesn't mark the "" route as current), Food on a food, a day or a recipe, Labs on a marker.
 function decorateChrome(): void {
   const icons: Record<string, string> = { "#": "home", "#food": "apple", "#labs": "flask", "#supplements": "pill", "#me": "user", "#documents": "file", "#backlog": "list", "#log": "clock" };
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>(".cap-nav a"))) {
@@ -65,7 +67,7 @@ function decorateChrome(): void {
   logo.src = "/icon-192.png";
   logo.alt = "";
   brand?.prepend(logo);
-  const lit: [string, RegExp][] = [["#", /^$/], ["#food", /^(food|day)\//], ["#labs", /^marker\//]];
+  const lit: [string, RegExp][] = [["#", /^$/], ["#food", /^(food|day|recipe)\//], ["#labs", /^marker\//]];
   const sync = () => {
     const path = location.hash.replace(/^#/, "");
     for (const [href, re] of lit) document.querySelector(`.cap-nav a[href="${href}"]`)?.classList.toggle("fn-home-on", re.test(path));

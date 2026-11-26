@@ -28,6 +28,16 @@ export type FoodDetail = Omit<Food, "times_logged" | "last_logged" | "source_kin
   values: { nutrient: string; amount: number; source_id: number | null; name: string; unit: string }[];
   sources: Source[];
   recent_log: { id: number; date: string; meal: Meal | null; servings: number }[];
+  recipe: { id: number; name: string } | null;
+};
+export type Recipe = {
+  id: number; name: string; kind: string | null; summary: string | null; portions: number | null; prep_time: string | null; cook_time: string | null;
+  food_id: number; archived: number; items: number; times_logged: number; per_portion: Totals;
+};
+export type RecipeItem = { id: number; recipe_id: number; food_id: number; servings: number; note: string | null; name: string; brand: string | null; serving_size: string | null; nutrients: Totals };
+export type RecipeDetail = Omit<Recipe, "items"> & {
+  url: string | null; ingredients: string | null; method: string | null; notes: string | null;
+  items: RecipeItem[]; batch: Totals; last_logged: string | null;
 };
 export type Trends = { from: string; to: string; days_logged: number; average: Totals; series: { date: string; totals: Totals }[]; targets: Target[] };
 export type WeekSummary = { start: string; end: string; days_logged: number; average: Totals };
@@ -73,6 +83,8 @@ export const api = {
   overview: (date?: string) => get<Overview>(`/api/overview${date ? `?date=${date}` : ""}`),
   day: (date: string) => get<Day>(`/api/day/${date}`),
   trends: (days: number, end: string) => get<Trends>(`/api/trends?days=${days}&end=${end}`),
+  recipes: (archived = false) => get<{ recipes: Recipe[] }>(`/api/recipes${archived ? "?archived=1" : ""}`).then((d) => d.recipes),
+  recipe: (id: number) => get<RecipeDetail>(`/api/recipes/${id}`),
   weeks: () => get<{ weeks: WeekSummary[]; targets: Target[] }>("/api/weeks"),
   week: (start: string) => get<Week>(`/api/weeks/${start}`),
   nutrients: () => get<{ nutrients: Nutrient[] }>("/api/nutrients").then((d) => d.nutrients),

@@ -31,7 +31,10 @@ is stored and backed up. Every change goes in an activity log.
   eat now and then (easy when you meal prep) and see that week's daily averages
   against targets you set (calories about 2,400, protein at least 150 g, sodium
   at most 2,300 mg, whatever you choose), each day's totals, and every past
-  baseline week to compare. A day's page shows what you ate by meal, editable in
+  baseline week to compare. Your cookbook lives here too: each recipe keeps its
+  ingredients, method and notes, and has a food for one portion, so a week of
+  meal prep logs in a tap. Link a recipe's ingredients to saved foods and each
+  portion's nutrition is worked out from them. A day's page shows what you ate by meal, editable in
   place, with one-tap re-logging. Below that, the library of saved foods; each
   food's page shows every value with its source (label photo, USDA, web page or
   typed in) and when it was logged.
@@ -90,6 +93,8 @@ is stored and backed up. Every change goes in an activity log.
 | `food_nutrients` | per-serving amount of each nutrient, with the source behind it |
 | `food_log` | date, optional meal (`breakfast` `lunch` `dinner` `snack`), food, servings |
 | `targets` | nutrient, amount, `at_least` / `at_most` / `about` |
+| `recipes` | name, kind, summary, portions per batch, prep and cook time, source link, ingredients, method and notes as written, the food for one portion, archived |
+| `recipe_items` | an ingredient linked to a saved food and how many of its servings go into the batch; a portion's values are worked out from these |
 | `markers` | a canonical test (slug, name, panel, the unit it's charted in) |
 | `marker_aliases` | the names labs print for a marker |
 | `supplements` | product, brand, dose as written, time of day, how often, directions, purpose, who recommended it, where it's bought, product link, the plan's product and link when another is taken, `taking` / `planned` / `stopped` with start and stop dates |
@@ -113,6 +118,10 @@ GET    /api/overview[?date=]             today's totals vs targets, 7-day averag
 GET    /api/day/:date                    entries with what each contributed, totals, progress per target
 GET    /api/trends?days=30[&end=]        daily totals for logged days, averages, targets
 GET    /api/weeks                        every week with food logged (Monday start): days logged, daily averages; targets
+GET    /api/recipes | GET /api/recipes/:id   the cookbook; one recipe with linked ingredients, batch total, one portion
+POST   /api/recipes                      {name, kind?, summary?, portions?, prep_time?, cook_time?, url?, ingredients?, method?, notes?} (adds its portion food)
+PATCH  /api/recipes/:id | DELETE (only if never logged)
+POST   /api/recipes/:id/items            {food_id, servings (in the whole batch), note?}; PATCH | DELETE /api/recipe-items/:id
 GET    /api/weeks/:start                 one week: each day's totals (null if not logged), average, progress per target
 GET    /api/nutrients | POST {key, name, unit}
 GET    /api/foods[?archived=1] | GET /api/foods/:id
@@ -146,11 +155,12 @@ add `https://<host>/mcp/<key>` as a custom connector in claude.ai, or run
 `claude mcp add --transport http health https://<host>/mcp --header "Authorization: Bearer <key>"`
 for Claude Code.
 
-Tools: `get_overview`, `get_day`, `get_nutrition_trends`, `list_baseline_weeks`, `get_baseline_week`, `list_nutrients`,
+Tools: `get_overview`, `get_day`, `get_nutrition_trends`, `list_baseline_weeks`, `get_baseline_week`, `list_recipes`, `get_recipe`, `list_nutrients`,
 `list_foods`, `get_food`, `list_markers`, `get_lab_history`, `list_lab_draws`,
 `get_recent_changes` to read; `log_food`, `update_log_entry`, `add_food`,
 `update_food`, `add_nutrient`, `set_target`, `add_marker`, `add_marker_alias`,
-`record_lab_results` to edit; `list_documents`, `catalog_document`,
+`record_lab_results`, `add_recipe`, `update_recipe`, `link_recipe_ingredient`,
+`update_recipe_ingredient` to edit; `list_documents`, `catalog_document`,
 `mark_document_filed` to file a document the chat was shown; `get_about_me`,
 `update_about_me`, `add_care_todo`, `update_care_todo`, `add_memory`,
 `update_memory` for About me; `list_backlog`, `add_backlog_item` for the backlog.

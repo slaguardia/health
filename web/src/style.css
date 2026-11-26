@@ -412,3 +412,7 @@ a.fn-srclink:hover .fn-src { filter: brightness(1.2); }
 .fn-me .fn-edit-empty { color: var(--fg-faint) !important; font-style: italic; }
 .fn-strong { font-weight: 700; color: var(--accent) !important; }
 .fn-grid2.fn-top { align-items: start; }
+.fn-prose .fn-edit { display: block; white-space: pre-line; line-height: 1.65; font-size: 14.5px; color: var(--fg); }
+.fn-prose .fn-textarea { min-height: 220px; }
+.fn-addrow + .fn-note { margin: 16px 0 0; }
+.fn-addrow > .fn-muted { align-self: center; }
