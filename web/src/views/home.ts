@@ -60,10 +60,14 @@ export const HomeView = (): View => ({
   },
 });
 
+/** The first few open to-dos: waiting ones first, then by due date. The rest are on About me. */
 function todos(open: CareTodo[]): HTMLElement {
-  return list(open.map((t) => h("span", { class: "fn-li" },
-    h("span", {}, t.title, h("small", {}, t.status === "waiting" ? "Waiting on someone" : t.due_on ? `Due ${day(t.due_on)}` : "To do"))),
-  ), "Nothing to do right now.");
+  const shown = [...open].sort((a, b) => (a.status === "waiting" ? 0 : 1) - (b.status === "waiting" ? 0 : 1) || (a.due_on ?? "9").localeCompare(b.due_on ?? "9")).slice(0, 6);
+  return h("div", {},
+    list(shown.map((t) => h("span", { class: "fn-li" },
+      h("span", {}, t.title, h("small", {}, t.status === "waiting" ? "Waiting on someone" : t.due_on ? `Due ${day(t.due_on)}` : "To do"))),
+    ), "Nothing to do right now."),
+    open.length > shown.length ? h("p", { class: "fn-muted fn-note" }, `${open.length - shown.length} more on About me.`) : null);
 }
 
 export function latestLabs(o: Overview): HTMLElement {
