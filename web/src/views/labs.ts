@@ -1,5 +1,6 @@
 import type { View } from "@brainbot/web-toolkit/shell";
 import { button, table } from "@brainbot/web-toolkit/components";
+import { goToSection, sectionMap } from "@brainbot/web-toolkit/soft";
 import { api, send, type LabResult, type Marker, type Range } from "../api";
 import { day, h, num, shortMonth } from "../fmt";
 import { rangeChart, type RangePoint } from "../chart";
@@ -44,61 +45,23 @@ export const LabsView = (): View => ({
       ),
       labBar([...panels.keys()], tracked.length, outCount),
       // The panels, with a section map beside them on wide screens.
-      h("div", { class: "fn-labs-layout" },
-        h("div", { class: "fn-labs-main" },
+      h("div", { class: "fn-maplayout fn-labs-layout" },
+        h("div", { class: "fn-maplayout-main" },
           ...[...panels].map(([panel, ms]) => Object.assign(section(`${panel} (${ms.length})`, h("div", { class: "fn-markers" }, ...ms.map(markerCard))), { id: panelId(panel) })),
           draws.length > 1 ? Object.assign(section("Test history", table({
             columns: ["Drawn", "Lab", "Results", "Outside range"],
             rows: draws.map((d) => [day(d.drawn_on), d.lab || "—", String(d.results), d.out_of_range.length ? d.out_of_range.map((r) => r.marker).join(", ") : "None"]),
           })), { id: "panel-test-history" }) : ""),
-        sectionMap([...panels].map(([panel, ms]) => ({ id: panelId(panel), label: panel, count: ms.length, out: ms.filter((m) => m.latest?.out_of_range).length })),
-          draws.length > 1)),
+        sectionMap([
+          ...[...panels].map(([panel, ms]) => {
+            const out = ms.filter((m) => m.latest?.out_of_range).length;
+            return { id: panelId(panel), label: panel, note: String(ms.length), flag: out ? `${out} out` : undefined };
+          }),
+          ...(draws.length > 1 ? [{ id: "panel-test-history", label: "Test history" }] : []),
+        ], "Lab panels")),
     );
   },
 });
-
-/** Scroll a panel into view and move focus to its heading. */
-function goTo(id: string): void {
-  const target = document.getElementById(id);
-  if (!target) return;
-  target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-  const head = target.querySelector<HTMLElement>("h2") ?? target;
-  head.tabIndex = -1;
-  head.focus({ preventScroll: true });
-}
-
-/** A section map beside the panels (wide screens): every panel with its marker count and how
- *  many are outside range, the one in view lit as you scroll. Phones use the jump select. */
-function sectionMap(items: { id: string; label: string; count: number; out: number }[], draws: boolean): HTMLElement {
-  const all = [...items, ...(draws ? [{ id: "panel-test-history", label: "Test history", count: 0, out: 0 }] : [])];
-  const links = all.map((it) => {
-    const a = h("a", { href: `#labs`, "data-target": it.id },
-      h("span", { class: "fn-secmap-name" }, it.label),
-      it.count ? h("span", { class: "fn-secmap-count" }, String(it.count)) : null,
-      it.out ? h("span", { class: "fn-secmap-out", title: `${it.out} outside range` }, `${it.out} out`) : null);
-    a.addEventListener("click", (e) => { e.preventDefault(); goTo(it.id); });
-    return a;
-  });
-  const nav = h("nav", { class: "fn-secmap", "aria-label": "Lab panels" }, h("p", { class: "fn-secmap-head" }, "On this page"), ...links);
-  // Light the last panel whose top has passed under the sticky filter bar (the first one
-  // before any has; the last one once the page can't scroll further).
-  const update = () => {
-    if (!nav.isConnected) { removeEventListener("scroll", onScroll); return; }
-    let on = all[0]?.id;
-    for (const it of all) if ((document.getElementById(it.id)?.getBoundingClientRect().top ?? Infinity) <= 120) on = it.id;
-    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) on = all[all.length - 1]?.id;
-    for (const a of links) {
-      const lit = a.dataset.target === on;
-      a.classList.toggle("fn-secmap-on", lit);
-      if (lit) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
-    }
-  };
-  let frame = 0;
-  const onScroll = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; update(); }); };
-  addEventListener("scroll", onScroll, { passive: true });
-  requestAnimationFrame(update);
-  return nav;
-}
 
 const panelId = (p: string) => `panel-${p.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
@@ -112,7 +75,7 @@ function labBar(panels: string[], all: number, out: number): HTMLElement {
   const jump = h("select", { class: "fn-input", "aria-label": "Jump to a panel" },
     h("option", { value: "" }, "Jump to a panel…"), ...panels.map((p) => h("option", { value: panelId(p) }, p)));
   jump.addEventListener("change", () => {
-    goTo(jump.value);
+    goToSection(jump.value);
     jump.value = "";
   });
   return h("div", { class: "fn-labbar" },
