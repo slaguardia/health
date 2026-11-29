@@ -36,8 +36,18 @@ const routes: Record<string, () => View> = {
 // The shell empties the page before a view has fetched its data, which flashes blank on
 // every navigation. Each view instead puts the last page back at once (same task, so no
 // paint in between), builds the next page offscreen, and swaps it in when it's ready.
+// It also names the tab after the page and, after a navigation, moves keyboard and
+// screen-reader focus to the new page's heading.
 let shown: Node[] = [];
 let seq = 0;
+let first = true;
+const settle = (el: HTMLElement, moved: boolean) => {
+  const title = el.querySelector("h1")?.textContent?.trim();
+  document.title = title && title !== "health" ? `${title} · health` : "health";
+  if (!moved) return;
+  const h1 = el.querySelector<HTMLElement>("h1");
+  if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
+};
 const smooth = (factory: () => View): (() => View) => () => ({
   async mount(el) {
     el.replaceChildren(...shown);
@@ -48,6 +58,8 @@ const smooth = (factory: () => View): (() => View) => () => ({
     shown = Array.from(next.childNodes);
     el.replaceChildren(...shown);
     window.scrollTo(0, 0);
+    settle(el, !first);
+    first = false;
   },
 });
 
@@ -82,17 +94,62 @@ function decorateChrome(): void {
     if (a.getAttribute("href") === "#") label.dataset.short = "Home";
     a.replaceChildren(icon(icons[a.getAttribute("href") ?? ""] ?? "home", 18), label);
   }
-  // Food's sub-pages sit under it in the side nav (on a phone, as tabs on the page instead).
-  const sub: [string, string, RegExp][] = [["#food", "Weeks", /^(food$|day\/)/], ["#recipes", "Recipes", /^recipes?(\/|$)/], ["#foods", "Saved foods", /^(foods$|food\/)/]];
+  // Food's sub-pages sit under it in the side nav, in a section that collapses (remembered
+  // on this device). On a phone they're tabs on the page instead.
+  const sub: [string, string, RegExp][] = [["#food", "Weekly plan", /^(food$|day\/)/], ["#recipes", "Recipes", /^recipes?(\/|$)/], ["#foods", "Saved foods", /^(foods$|food\/)/]];
   const subnav = document.createElement("div");
   subnav.className = "fn-subnav";
+  subnav.id = "fn-food-pages";
   for (const [href, label] of sub) {
     const a = document.createElement("a");
     a.href = href;
     a.textContent = label;
     subnav.append(a);
   }
-  document.querySelector('.cap-nav a[href="#food"]')?.after(subnav);
+  const food = document.querySelector<HTMLAnchorElement>('.cap-nav a[href="#food"]');
+  if (food) {
+    const group = document.createElement("div");
+    group.className = "fn-navgroup";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "fn-navtoggle";
+    toggle.setAttribute("aria-controls", subnav.id);
+    toggle.append(icon("chev", 16));
+    const KEY = "fn-nav-food-collapsed";
+    const setOpen = (open: boolean) => {
+      subnav.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-label", open ? "Hide Food pages" : "Show Food pages");
+      toggle.title = open ? "Hide Food pages" : "Show Food pages";
+    };
+    let collapsed = false;
+    try { collapsed = localStorage.getItem(KEY) === "1"; } catch { /* storage blocked: start open */ }
+    setOpen(!collapsed);
+    toggle.addEventListener("click", () => {
+      const open = subnav.hidden;
+      setOpen(open);
+      try { localStorage.setItem(KEY, open ? "0" : "1"); } catch { /* not remembered, that's fine */ }
+    });
+    food.replaceWith(group);
+    group.append(food, toggle, subnav);
+  }
+  // A skip link for keyboards and screen readers. The router owns the hash, so it moves focus by hand.
+  const main = document.querySelector<HTMLElement>(".tk-content");
+  if (main) {
+    main.id = "fn-main";
+    main.tabIndex = -1;
+    const skip = document.createElement("a");
+    skip.className = "fn-skip";
+    skip.href = "#fn-main";
+    skip.textContent = "Skip to content";
+    skip.addEventListener("click", (e) => {
+      e.preventDefault();
+      const to = main.querySelector<HTMLElement>("h1") ?? main;
+      to.tabIndex = -1;
+      to.focus();
+    });
+    document.body.prepend(skip);
+  }
   const brand = document.querySelector(".brand");
   const logo = document.createElement("img");
   logo.src = "/icon-192.png";
@@ -101,7 +158,7 @@ function decorateChrome(): void {
   const lit: [string, RegExp][] = [["#", /^$/], ["#food", /^((food|day|recipe)\/|foods$|recipes$)/], ["#labs", /^marker\//]];
   const sync = () => {
     const path = location.hash.replace(/^#/, "");
-    for (const [href, re] of lit) document.querySelector(`.cap-nav > a[href="${href}"]`)?.classList.toggle("fn-home-on", re.test(path));
+    for (const [href, re] of lit) document.querySelector(`.cap-nav a[href="${href}"]:not(.fn-subnav a)`)?.classList.toggle("fn-home-on", re.test(path));
     subnav.querySelectorAll("a").forEach((a, i) => a.classList.toggle("fn-sub-on", sub[i][2].test(path)));
   };
   window.addEventListener("hashchange", sync);
@@ -118,6 +175,7 @@ async function rerender(): Promise<void> {
   await routes[key]().mount(next);
   shown = Array.from(next.childNodes);
   content.replaceChildren(...shown);
+  settle(content, false);
 }
 startLive(rerender);
 // A view's own controls (a chart's window or nutrient) ask for a redraw the same way.

@@ -27,7 +27,7 @@ is stored and backed up. Every change goes in an activity log.
 - **Check-in (home):** what's waiting on you and where things stand: open care
   to-dos, anything outside range on the latest lab draw, the latest baseline
   week's daily averages against your targets, and your supplement routine.
-- **Food**, with three sub-pages in the side nav (tabs on a phone). **Weeks:** baseline weeks. Instead of logging every day, log a week of what you
+- **Food**, with three sub-pages in a collapsible side-nav section (tabs on a phone). **Weekly plan:** baseline weeks. Instead of logging every day, log a week of what you
   eat now and then (easy when you meal prep), picking recipe portions for one day
   or every day of the week, and see that week's daily averages
   against targets you set (calories about 2,400, protein at least 150 g, sodium
@@ -39,7 +39,7 @@ is stored and backed up. Every change goes in an activity log.
   place, with one-tap re-logging. **Saved foods:** the library; each
   food's page shows every value with its source (label photo, USDA, web page or
   typed in) and when it was logged.
-- **Labs:** every marker grouped by panel, charted over time against the range
+- **Labs:** every marker grouped by panel (filter to those outside range, or jump to a panel), charted over time against the range
   printed on each result's own report (labs differ, so the band can shift from
   draw to draw); results outside it are flagged, with the related markers that are also outside
   theirs. Each marker's page has general background on the test (what it

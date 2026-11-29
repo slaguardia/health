@@ -16,6 +16,9 @@ const sameUnit = (a: string | null, b: string | null) => !a || !b || a.replace(/
 const shown = (r: { value: number | null; value_text?: string | null }) => r.value_text ?? num(r.value, 2);
 
 /** Every marker, grouped by panel, each with its history against the printed range. */
+// Kept across live refreshes: show only markers whose latest result is outside its range.
+let onlyOut = false;
+
 export const LabsView = (): View => ({
   async mount(el) {
     const [markers, draws] = await Promise.all([api.markers(), api.draws()]);
@@ -26,7 +29,9 @@ export const LabsView = (): View => ({
     }
     const last = draws[0];
     const panels = new Map<string, Marker[]>();
-    for (const m of markers.filter((m) => m.count)) {
+    const tracked = markers.filter((m) => m.count);
+    const outCount = tracked.filter((m) => m.latest?.out_of_range).length;
+    for (const m of tracked.filter((m) => !onlyOut || m.latest?.out_of_range)) {
       const k = m.panel ?? "Other";
       panels.set(k, [...(panels.get(k) ?? []), m]);
     }
@@ -38,7 +43,8 @@ export const LabsView = (): View => ({
         tile({ label: "Markers tracked", value: String(markers.filter((m) => m.count).length), icon: "list", tone: "accent", sub: `${draws.length} draw${draws.length === 1 ? "" : "s"} on file` }),
       ),
       last ? section(h("span", {}, icon("bell", 16), ` Outside the range in the ${day(last.drawn_on)} draw`), outList(last, markers)) : "",
-      ...[...panels].map(([panel, ms]) => section(panel, h("div", { class: "fn-markers" }, ...ms.map(markerCard)))),
+      labBar([...panels.keys()], tracked.length, outCount),
+      ...[...panels].map(([panel, ms]) => Object.assign(section(`${panel} (${ms.length})`, h("div", { class: "fn-markers" }, ...ms.map(markerCard))), { id: panelId(panel) })),
       draws.length > 1 ? section("Every draw", table({
         columns: ["Drawn", "Lab", "Results", "Outside range"],
         rows: draws.map((d) => [day(d.drawn_on), d.lab || "—", String(d.results), d.out_of_range.length ? d.out_of_range.map((r) => r.marker).join(", ") : "None"]),
@@ -46,6 +52,31 @@ export const LabsView = (): View => ({
     );
   },
 });
+
+const panelId = (p: string) => `panel-${p.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+
+/** Show every marker or only those outside range, and jump straight to a panel. */
+function labBar(panels: string[], all: number, out: number): HTMLElement {
+  const seg = (label: string, on: boolean, value: boolean) => {
+    const b = h("button", { type: "button", class: `fn-seg-btn${on ? " fn-seg-on" : ""}`, "aria-pressed": String(on) }, label);
+    b.addEventListener("click", () => { if (onlyOut !== value) { onlyOut = value; window.dispatchEvent(new Event("fn-rerender")); } });
+    return b;
+  };
+  const jump = h("select", { class: "fn-input", "aria-label": "Jump to a panel" },
+    h("option", { value: "" }, "Jump to a panel…"), ...panels.map((p) => h("option", { value: panelId(p) }, p)));
+  jump.addEventListener("change", () => {
+    const target = document.getElementById(jump.value);
+    jump.value = "";
+    if (!target) return;
+    target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    const head = target.querySelector<HTMLElement>("h2, h3, .fn-card-title, header") ?? target;
+    head.tabIndex = -1;
+    head.focus({ preventScroll: true });
+  });
+  return h("div", { class: "fn-labbar" },
+    h("div", { class: "fn-seg", role: "group", "aria-label": "Which markers" }, seg(`All markers (${all})`, !onlyOut, false), Object.assign(seg(`Outside range (${out})`, onlyOut, true), { title: "Markers whose most recent result is outside its printed range" })),
+    jump);
+}
 
 /** Each result outside its range, and which of the markers it's read with are outside theirs too. */
 function outList(d: Draw, markers: Marker[]): HTMLElement {

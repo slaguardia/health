@@ -12,8 +12,8 @@ import { cookbook } from "./recipe";
 let weekOf: string | null = null;
 let showArchived = false;
 
-// The Food page's three sub-pages: the weekly estimates, the cookbook they draw on, and every saved food.
-const TABS = [["#food", "Weeks"], ["#recipes", "Recipes"], ["#foods", "Saved foods"]] as const;
+// The Food page's three sub-pages: the weekly plan (estimates), the cookbook they draw on, and every saved food.
+const TABS = [["#food", "Weekly plan"], ["#recipes", "Recipes"], ["#foods", "Saved foods"]] as const;
 const tabs = (on: string) => h("nav", { class: "fn-tabs", "aria-label": "Food pages" },
   ...TABS.map(([href, label]) => h("a", { href, class: href === on ? "fn-tab fn-tab-on" : "fn-tab", ...(href === on ? { "aria-current": "page" } : {}) }, label)));
 
@@ -23,7 +23,7 @@ export const FoodView = (): View => ({
     const [all, ns, recipes, foods] = await Promise.all([api.weeks(), api.nutrients(), api.recipes(), api.foods()]);
     const w = await api.week(weekOf ?? all.weeks[0]?.start ?? weekStart(todayIso()));
     el.replaceChildren(
-      pageHead("Food", "Log a week of what you eat now and then, as a baseline. Since you meal prep, a week is mostly the same few recipes. Averages count only the days you logged."),
+      pageHead("Weekly plan", "Log a week of what you eat now and then, as a baseline. Since you meal prep, a week is mostly the same few recipes. Averages count only the days you logged."),
       tabs("#food"),
       ...weekView(w, ns, recipes, foods),
       pastWeeks(all.weeks, w.start) ?? "",
@@ -35,7 +35,7 @@ export const FoodView = (): View => ({
 export const RecipesView = (): View => ({
   async mount(el) {
     el.replaceChildren(
-      pageHead("Recipes", "Your meal prep. A recipe logs as one portion, so logging a week of prep fills in the estimates on Weeks."),
+      pageHead("Recipes", "Your meal prep. A recipe logs as one portion, so logging a week of prep fills in the estimates on Weekly plan."),
       tabs("#recipes"),
       cookbook(await api.recipes()),
     );

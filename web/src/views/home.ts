@@ -70,13 +70,16 @@ function todos(open: CareTodo[]): HTMLElement {
     open.length > shown.length ? h("p", { class: "fn-muted fn-note" }, `${open.length - shown.length} more on About me.`) : null);
 }
 
+// Said in words as well as red, so it doesn't rest on colour alone.
+const RANGE_SHORT: Record<string, string> = { low: "below", high: "above", flagged: "flagged" };
+
 export function latestLabs(o: Overview): HTMLElement {
   const d = o.latest_draw;
   if (!d) return h("div", {}, h("p", { class: "fn-muted" }, "No lab results yet."), h("a", { class: "fn-more", href: "#labs" }, "Labs →"));
   return h("div", {},
     h("p", { class: "fn-draw" }, h("b", {}, day(d.drawn_on)), d.lab ? ` · ${d.lab}` : "", ` · ${d.results} result${d.results === 1 ? "" : "s"}`),
     list(d.out_of_range.map((r) => h("span", { class: "fn-li" }, h("a", { href: `#marker/${r.marker_id}` }, r.marker),
-      h("b", { class: "fn-num fn-out" }, `${r.value_text ?? num(r.value)} ${r.unit ?? ""}`, h("small", {}, r.ref_text ? `range ${r.ref_text}` : "flagged")))),
+      h("b", { class: "fn-num fn-out" }, `${r.value_text ?? num(r.value)} ${r.unit ?? ""}`, h("small", {}, [RANGE_SHORT[r.range] ?? "flagged", r.ref_text ? `range ${r.ref_text}` : null].filter(Boolean).join(" · "))))),
       "Everything within the report's ranges."),
     h("a", { class: "fn-more", href: "#labs" }, "All markers →"));
 }
@@ -84,7 +87,7 @@ export function latestLabs(o: Overview): HTMLElement {
 /** The latest week with food logged: daily averages next to the targets. */
 function baseline(w: WeekSummary | null, targets: Target[]): HTMLElement {
   if (!w) return h("div", {}, h("p", { class: "fn-muted" }, "No baseline week yet. Log a week of your meal prep to see what a normal week looks like."),
-    h("a", { class: "fn-more", href: "#food" }, "Food →"));
+    h("a", { class: "fn-more", href: "#food" }, "Weekly plan →"));
   const target = new Map(targets.map((t) => [t.nutrient, t]));
   const rows = [["calories", "Calories", "kcal"], ["protein", "Protein", "g"], ["carbs", "Carbs", "g"], ["fat", "Fat", "g"]] as const;
   return h("div", {},
