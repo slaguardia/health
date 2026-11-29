@@ -418,11 +418,21 @@ a.fn-srclink:hover .fn-src { filter: brightness(1.2); }
 .fn-addrow > .fn-muted { align-self: center; }
 
 /* ---- Food sub-pages: Weeks, Recipes, Saved foods ---- */
-.fn-tabs { display: flex; gap: 4px; margin: -6px 0 22px; border-bottom: 1px solid var(--hairline); overflow-x: auto; }
+.fn-tabs { display: none; gap: 4px; margin: -6px 0 22px; border-bottom: 1px solid var(--hairline); overflow-x: auto; }
 .fn-tab { padding: 8px 12px 10px; color: var(--fg-muted); text-decoration: none; font-weight: 600; font-size: 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .fn-tab:hover { color: var(--fg); }
 .fn-tab-on { color: var(--fg); border-bottom-color: var(--accent); }
 .fn-tabs + .fn-controls { margin-top: 0; }
+
+/* on wider screens they live in the side nav, under Food */
+.fn-subnav { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px 23px; padding-left: 12px; border-left: 1px solid var(--hairline); }
+.cap-nav .fn-subnav a, .cap-nav .fn-subnav a[aria-current="page"] { padding: 7px 12px; font-size: 13.5px; border-radius: 10px; background: transparent; color: var(--fg-faint); }
+.cap-nav .fn-subnav a:hover { background: var(--card); color: var(--fg); }
+.cap-nav .fn-subnav a.fn-sub-on { color: var(--fg); background: var(--card); font-weight: 600; }
+@media (max-width: 760px) {
+  .fn-subnav { display: none; }
+  .fn-tabs { display: flex; }
+}
 
 /* recipe ingredients, steps and notes: one line each, as a real list */
 .fn-prose .fn-edit:has(.fn-list) { white-space: normal; }

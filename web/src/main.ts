@@ -33,7 +33,25 @@ const routes: Record<string, () => View> = {
   "log": LogView,
 };
 
-mountApp(routes, {
+// The shell empties the page before a view has fetched its data, which flashes blank on
+// every navigation. Each view instead puts the last page back at once (same task, so no
+// paint in between), builds the next page offscreen, and swaps it in when it's ready.
+let shown: Node[] = [];
+let seq = 0;
+const smooth = (factory: () => View): (() => View) => () => ({
+  async mount(el) {
+    el.replaceChildren(...shown);
+    const mine = ++seq;
+    const next = document.createElement("div");
+    await factory().mount(next);
+    if (mine !== seq) return;
+    shown = Array.from(next.childNodes);
+    el.replaceChildren(...shown);
+    window.scrollTo(0, 0);
+  },
+});
+
+mountApp(Object.fromEntries(Object.entries(routes).map(([k, f]) => [k, smooth(f)])), {
   title: "health",
   layout: "sidebar",
   nav: [
@@ -64,6 +82,17 @@ function decorateChrome(): void {
     if (a.getAttribute("href") === "#") label.dataset.short = "Home";
     a.replaceChildren(icon(icons[a.getAttribute("href") ?? ""] ?? "home", 18), label);
   }
+  // Food's sub-pages sit under it in the side nav (on a phone, as tabs on the page instead).
+  const sub: [string, string, RegExp][] = [["#food", "Weeks", /^(food$|day\/)/], ["#recipes", "Recipes", /^recipes?(\/|$)/], ["#foods", "Saved foods", /^(foods$|food\/)/]];
+  const subnav = document.createElement("div");
+  subnav.className = "fn-subnav";
+  for (const [href, label] of sub) {
+    const a = document.createElement("a");
+    a.href = href;
+    a.textContent = label;
+    subnav.append(a);
+  }
+  document.querySelector('.cap-nav a[href="#food"]')?.after(subnav);
   const brand = document.querySelector(".brand");
   const logo = document.createElement("img");
   logo.src = "/icon-192.png";
@@ -72,7 +101,8 @@ function decorateChrome(): void {
   const lit: [string, RegExp][] = [["#", /^$/], ["#food", /^((food|day|recipe)\/|foods$|recipes$)/], ["#labs", /^marker\//]];
   const sync = () => {
     const path = location.hash.replace(/^#/, "");
-    for (const [href, re] of lit) document.querySelector(`.cap-nav a[href="${href}"]`)?.classList.toggle("fn-home-on", re.test(path));
+    for (const [href, re] of lit) document.querySelector(`.cap-nav > a[href="${href}"]`)?.classList.toggle("fn-home-on", re.test(path));
+    subnav.querySelectorAll("a").forEach((a, i) => a.classList.toggle("fn-sub-on", sub[i][2].test(path)));
   };
   window.addEventListener("hashchange", sync);
   sync();
@@ -86,7 +116,8 @@ async function rerender(): Promise<void> {
   if (!content) return;
   const next = document.createElement("div");
   await routes[key]().mount(next);
-  content.replaceChildren(...next.childNodes);
+  shown = Array.from(next.childNodes);
+  content.replaceChildren(...shown);
 }
 startLive(rerender);
 // A view's own controls (a chart's window or nutrient) ask for a redraw the same way.

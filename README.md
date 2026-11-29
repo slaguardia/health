@@ -27,7 +27,7 @@ is stored and backed up. Every change goes in an activity log.
 - **Check-in (home):** what's waiting on you and where things stand: open care
   to-dos, anything outside range on the latest lab draw, the latest baseline
   week's daily averages against your targets, and your supplement routine.
-- **Food**, in three tabs. **Weeks:** baseline weeks. Instead of logging every day, log a week of what you
+- **Food**, with three sub-pages in the side nav (tabs on a phone). **Weeks:** baseline weeks. Instead of logging every day, log a week of what you
   eat now and then (easy when you meal prep), picking recipe portions for one day
   or every day of the week, and see that week's daily averages
   against targets you set (calories about 2,400, protein at least 150 g, sodium

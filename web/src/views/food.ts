@@ -35,7 +35,7 @@ export const FoodView = (): View => ({
 export const RecipesView = (): View => ({
   async mount(el) {
     el.replaceChildren(
-      pageHead("Food", "Your meal prep. A recipe logs as one portion, so logging a week of prep fills in the estimates on Weeks."),
+      pageHead("Recipes", "Your meal prep. A recipe logs as one portion, so logging a week of prep fills in the estimates on Weeks."),
       tabs("#recipes"),
       cookbook(await api.recipes()),
     );
@@ -47,7 +47,7 @@ export const FoodsView = (): View => ({
   async mount(el) {
     const [foods, ns] = await Promise.all([api.foods(showArchived), api.nutrients()]);
     el.replaceChildren(
-      pageHead("Food", "Everything you can log, per serving, with where each value came from."),
+      pageHead("Saved foods", "Everything you can log, per serving, with where each value came from."),
       tabs("#foods"),
       library(foods),
       addFood(ns),
