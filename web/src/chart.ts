@@ -151,7 +151,7 @@ function drawRange(points: RangePoint[], height: number): SVGSVGElement {
     const yt = y(p.high ?? top), yb = y(p.low ?? bottom);
     svg.append(el("rect", { x: edge(i, -1), y: yt, width: Math.max(edge(i, 1) - edge(i, -1), 1), height: Math.max(yb - yt, 1), class: "fn-range" }));
   });
-  if (points.length > 1) svg.append(el("polyline", { points: points.map((p, i) => `${xs[i]},${y(p.value)}`).join(" "), class: "fn-line", stroke: "var(--fg-muted)" }));
+  if (points.length > 1) svg.append(el("polyline", { points: points.map((p, i) => `${xs[i]},${y(p.value)}`).join(" "), class: "fn-line", pathLength: 1, stroke: "var(--fg-muted)" }));
   let lastLabel: { x: number; t: SVGTextElement } | null = null;
   points.forEach((p, i) => {
     const cx = xs[i];

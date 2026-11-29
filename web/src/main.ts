@@ -50,6 +50,8 @@ const settle = (el: HTMLElement, moved: boolean) => {
 };
 const smooth = (factory: () => View): (() => View) => () => ({
   async mount(el) {
+    // The page-enter animation is only for new pages, not the old one put back meanwhile.
+    el.classList.remove("fn-enter");
     el.replaceChildren(...shown);
     const mine = ++seq;
     const next = document.createElement("div");
@@ -57,6 +59,7 @@ const smooth = (factory: () => View): (() => View) => () => ({
     if (mine !== seq) return;
     shown = Array.from(next.childNodes);
     el.replaceChildren(...shown);
+    el.classList.add("fn-enter");
     window.scrollTo(0, 0);
     settle(el, !first);
     first = false;
@@ -87,6 +90,7 @@ function decorateChrome(): void {
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>(".cap-nav a"))) {
     // The label goes in a span so the phone tab bar can swap in a shorter word where it has one.
     const label = document.createElement("span");
+    label.className = "fn-navlabel";
     label.textContent = a.textContent;
     if (a.getAttribute("href") === "#documents") label.dataset.short = "Docs";
     if (a.getAttribute("href") === "#supplements") label.dataset.short = "Supps";
@@ -97,15 +101,22 @@ function decorateChrome(): void {
   // Food's sub-pages sit under it in the side nav, in a section that collapses (remembered
   // on this device). On a phone they're tabs on the page instead.
   const sub: [string, string, RegExp][] = [["#food", "Weekly plan", /^(food$|day\/)/], ["#recipes", "Recipes", /^recipes?(\/|$)/], ["#foods", "Saved foods", /^(foods$|food\/)/]];
+  // Two inner boxes so the section can slide shut (a grid row animating to 0fr).
   const subnav = document.createElement("div");
   subnav.className = "fn-subnav";
   subnav.id = "fn-food-pages";
+  const clip = document.createElement("div");
+  clip.className = "fn-subnav-clip";
+  const list = document.createElement("div");
+  list.className = "fn-subnav-list";
   for (const [href, label] of sub) {
     const a = document.createElement("a");
     a.href = href;
     a.textContent = label;
-    subnav.append(a);
+    list.append(a);
   }
+  clip.append(list);
+  subnav.append(clip);
   const food = document.querySelector<HTMLAnchorElement>('.cap-nav a[href="#food"]');
   if (food) {
     const group = document.createElement("div");
@@ -117,7 +128,7 @@ function decorateChrome(): void {
     toggle.append(icon("chev", 16));
     const KEY = "fn-nav-food-collapsed";
     const setOpen = (open: boolean) => {
-      subnav.hidden = !open;
+      subnav.classList.toggle("fn-closed", !open);
       toggle.setAttribute("aria-expanded", String(open));
       toggle.setAttribute("aria-label", open ? "Hide Food pages" : "Show Food pages");
       toggle.title = open ? "Hide Food pages" : "Show Food pages";
@@ -126,7 +137,7 @@ function decorateChrome(): void {
     try { collapsed = localStorage.getItem(KEY) === "1"; } catch { /* storage blocked: start open */ }
     setOpen(!collapsed);
     toggle.addEventListener("click", () => {
-      const open = subnav.hidden;
+      const open = subnav.classList.contains("fn-closed");
       setOpen(open);
       try { localStorage.setItem(KEY, open ? "0" : "1"); } catch { /* not remembered, that's fine */ }
     });
@@ -154,7 +165,13 @@ function decorateChrome(): void {
   const logo = document.createElement("img");
   logo.src = "/icon-192.png";
   logo.alt = "";
-  brand?.prepend(logo);
+  if (brand) {
+    const word = document.createElement("span");
+    word.className = "fn-brand-word";
+    word.textContent = brand.textContent;
+    brand.replaceChildren(logo, word);
+  }
+  railToggle();
   const lit: [string, RegExp][] = [["#", /^$/], ["#food", /^((food|day|recipe)\/|foods$|recipes$)/], ["#labs", /^marker\//]];
   const sync = () => {
     const path = location.hash.replace(/^#/, "");
@@ -163,6 +180,41 @@ function decorateChrome(): void {
   };
   window.addEventListener("hashchange", sync);
   sync();
+}
+
+// On wider screens the sidebar folds down to an icon rail (remembered on this device).
+// Labels stay in the page for screen readers; a hover title names each icon while folded.
+function railToggle(): void {
+  const side = document.querySelector<HTMLElement>(".cap-side");
+  if (!side) return;
+  side.id = "fn-side";
+  const KEY = "fn-side-rail";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "fn-railtoggle";
+  btn.setAttribute("aria-controls", side.id);
+  const text = document.createElement("span");
+  btn.append(icon("sidebar", 18), text);
+  const links = Array.from(side.querySelectorAll<HTMLAnchorElement>(".cap-nav a:not(.fn-subnav a)"));
+  const set = (rail: boolean) => {
+    document.documentElement.classList.toggle("fn-rail", rail);
+    btn.setAttribute("aria-expanded", String(!rail));
+    text.textContent = rail ? "Expand sidebar" : "Collapse sidebar";
+    btn.title = rail ? "Expand sidebar" : "Collapse sidebar";
+    for (const a of links) {
+      if (rail) a.title = a.textContent ?? "";
+      else a.removeAttribute("title");
+    }
+  };
+  let rail = false;
+  try { rail = localStorage.getItem(KEY) === "1"; } catch { /* storage blocked: start open */ }
+  set(rail);
+  btn.addEventListener("click", () => {
+    rail = !rail;
+    set(rail);
+    try { localStorage.setItem(KEY, rail ? "1" : "0"); } catch { /* not remembered, that's fine */ }
+  });
+  side.append(btn);
 }
 
 // Same longest-prefix match as the shell, so a live refresh re-renders the view on screen.
@@ -174,6 +226,7 @@ async function rerender(): Promise<void> {
   const next = document.createElement("div");
   await routes[key]().mount(next);
   shown = Array.from(next.childNodes);
+  content.classList.remove("fn-enter");
   content.replaceChildren(...shown);
   settle(content, false);
 }

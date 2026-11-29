@@ -332,6 +332,9 @@ a.fn-srclink:hover .fn-src { filter: brightness(1.2); }
 .fn-marker-val { text-align: right; white-space: nowrap; font-size: 13px; color: var(--fg-muted); }
 .fn-marker-val b { font-size: 17px; color: var(--fg); }
 .fn-marker-val small.fn-out { color: var(--no); }
+/* a long printed range ("Normal >5.4 (low <3.4, …)") wraps under the value instead of pushing past the card */
+.fn-marker-val { min-width: 0; max-width: 62%; }
+.fn-marker-val small { white-space: normal; }
 .fn-marker .fn-muted { display: block; padding: 10px 0 12px; font-size: 13px; }
 
 /* upload */
@@ -428,7 +431,12 @@ a.fn-srclink:hover .fn-src { filter: brightness(1.2); }
 .fn-tabs + .fn-controls { margin-top: 0; }
 
 /* on wider screens they live in the side nav, under Food */
-.fn-subnav { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px 23px; padding-left: 12px; border-left: 1px solid var(--hairline); }
+/* it slides shut: the outer grid row animates 1fr → 0fr, the clip hides the overflow, and
+   visibility drops the hidden links out of the tab order once it's shut */
+.fn-subnav { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-slow) var(--ease), opacity var(--dur-base) var(--ease), visibility 0s; }
+.fn-subnav.fn-closed { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows var(--dur-slow) var(--ease), opacity var(--dur-base) var(--ease), visibility 0s var(--dur-slow); }
+.fn-subnav-clip { min-height: 0; overflow: hidden; }
+.fn-subnav-list { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px 23px; padding-left: 12px; border-left: 1px solid var(--hairline); }
 .cap-nav .fn-subnav a, .cap-nav .fn-subnav a[aria-current="page"] { padding: 7px 12px; font-size: 13.5px; border-radius: 10px; background: transparent; color: var(--fg-faint); }
 .cap-nav .fn-subnav a:hover { background: var(--card); color: var(--fg); }
 .cap-nav .fn-subnav a.fn-sub-on { color: var(--fg); background: var(--card); font-weight: 600; }
@@ -452,9 +460,8 @@ a.fn-srclink:hover .fn-src { filter: brightness(1.2); }
 .fn-navtoggle { position: absolute; top: 5px; right: 6px; width: 30px; height: 30px; display: grid; place-items: center; border: none; border-radius: 9px;
   background: transparent; color: var(--fg-faint); cursor: pointer; }
 .fn-navtoggle:hover { background: var(--card); color: var(--fg); }
-.fn-navtoggle .fn-icon { transition: transform 0.15s ease; }
+.fn-navtoggle .fn-icon { transition: transform var(--dur-base) var(--ease); }
 .fn-navtoggle[aria-expanded="false"] .fn-icon { transform: rotate(-90deg); }
-.fn-subnav[hidden] { display: none; }
 @media (max-width: 760px) {
   .fn-navgroup { display: contents; }
   .fn-navtoggle { display: none; }
@@ -476,4 +483,56 @@ h1:focus, .fn-card h2:focus, main:focus { outline: none; }
 .fn-seg-on { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--fg); }
 .fn-card[id] { scroll-margin-top: 72px; }
 @media (max-width: 760px) { .fn-labbar .fn-input { flex: 1; min-width: 0; } }
-@media (prefers-reduced-motion: reduce) { .fn-navtoggle .fn-icon { transition: none; } }
+
+/* ---- collapsible sidebar: folds to an icon rail on wider screens ---- */
+.fn-brand-word, .fn-navlabel { transition: opacity var(--dur-base) var(--ease); }
+.fn-railtoggle { margin-top: auto; display: flex; align-items: center; gap: 11px; padding: 10px 12px; border: none; border-radius: 12px;
+  background: transparent; color: var(--fg-faint); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.fn-railtoggle:hover { background: var(--card); color: var(--fg); }
+.fn-railtoggle span { transition: opacity var(--dur-base) var(--ease); }
+.fn-railtoggle .fn-icon { flex: none; transition: transform var(--dur-slow) var(--ease); }
+@media (min-width: 761px) {
+  .cap-layout { transition: grid-template-columns var(--dur-slow) var(--ease); }
+  .cap-side { overflow-x: hidden; }
+  .cap-nav a, .brand { white-space: nowrap; overflow: hidden; }
+  .fn-rail .cap-layout { grid-template-columns: 80px 1fr; }
+  /* labels fade but stay in the page, so screen readers still hear "Food", "Labs"… */
+  .fn-rail .fn-brand-word, .fn-rail .fn-navlabel, .fn-rail .fn-railtoggle span { opacity: 0; }
+  .fn-rail .fn-navtoggle { opacity: 0; pointer-events: none; }
+  .fn-rail .fn-subnav { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+  .fn-rail .fn-railtoggle .fn-icon { transform: scaleX(-1); }
+}
+@media (max-width: 760px) { .fn-railtoggle { display: none; } }
+
+/* ---- motion: pages rise in, charts draw in, controls answer a press ---- */
+@keyframes fn-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fn-fade { from { opacity: 0; } }
+@keyframes fn-pop { from { opacity: 0; transform: scale(0.4); } }
+@keyframes fn-grow-y { from { transform: scaleY(0); } }
+@keyframes fn-grow-x { from { transform: scaleX(0); } }
+@keyframes fn-draw { from { stroke-dashoffset: 1; } }
+@keyframes fn-tip-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
+/* "backwards" only: nothing keeps a transform once it's done (a lasting one would break sticky and fixed bits) */
+.fn-enter > * { animation: fn-rise 320ms var(--ease) backwards; }
+.fn-enter > :nth-child(2) { animation-delay: 40ms; }
+.fn-enter > :nth-child(3) { animation-delay: 80ms; }
+.fn-enter > :nth-child(4) { animation-delay: 120ms; }
+.fn-enter > :nth-child(n+5) { animation-delay: 160ms; }
+.fn-enter .fn-tiles > * { animation: fn-rise 320ms var(--ease) backwards; }
+.fn-enter .fn-tiles > :nth-child(2) { animation-delay: 50ms; }
+.fn-enter .fn-tiles > :nth-child(3) { animation-delay: 100ms; }
+.fn-enter .fn-tiles > :nth-child(n+4) { animation-delay: 150ms; }
+.fn-enter .fn-bar { transform-box: fill-box; transform-origin: bottom; animation: fn-grow-y 560ms var(--ease) 120ms backwards; }
+.fn-enter .fn-line { stroke-dasharray: 1; animation: fn-draw 800ms var(--ease) 120ms backwards; }
+.fn-enter .fn-dot { animation: fn-pop 320ms var(--ease) 500ms backwards; }
+.fn-enter .fn-range, .fn-enter .fn-target { animation: fn-fade 400ms var(--ease) 100ms backwards; }
+.fn-enter .fn-progress-track span { transform-origin: left; animation: fn-grow-x 640ms var(--ease) 140ms backwards; }
+.fn-tip { animation: fn-tip-in var(--dur-fast) var(--ease); }
+details[open] > :not(summary) { animation: fn-rise var(--dur-slow) var(--ease); }
+.tk-btn, .fn-pill, .fn-seg-btn, .fn-navtoggle, .fn-railtoggle, .fn-iconbtn, .fn-x {
+  transition: transform var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), filter var(--dur-fast) var(--ease);
+}
+.tk-btn:active, .fn-pill:not(.fn-pill-yes):active, .fn-seg-btn:active, .fn-navtoggle:active, .fn-railtoggle:active, .fn-iconbtn:active { transform: scale(0.96); }
+.fn-tab { transition: color var(--dur-fast) var(--ease), border-color var(--dur-base) var(--ease); }
+.cap-nav a .fn-icon { flex: none; transition: color var(--dur-base) var(--ease), transform var(--dur-base) var(--ease); }
+.cap-nav a:hover .fn-icon { transform: scale(1.08); }

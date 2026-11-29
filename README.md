@@ -24,6 +24,9 @@ is stored and backed up. Every change goes in an activity log.
 
 ## What it shows
 
+On wider screens the sidebar folds down to an icon rail (remembered per device); on a phone the
+pages are a bottom tab bar. Pages rise in and charts draw in, unless the system asks for reduced motion.
+
 - **Check-in (home):** what's waiting on you and where things stand: open care
   to-dos, anything outside range on the latest lab draw, the latest baseline
   week's daily averages against your targets, and your supplement routine.
