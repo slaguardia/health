@@ -20,7 +20,9 @@ export const DocumentsView = (): View => ({
         h("ul", { class: "fn-list" }, ...waiting.map((d) => h("li", { class: "fn-li" },
           h("span", {}, link(d), h("small", {}, [d.type, d.issuer, `added ${day(d.added_at)}`].filter(Boolean).join(" · "))),
           h("span", { class: "fn-pill fn-pill-maybe fn-pill-sm" }, "Not filed yet"))))) : "",
-      section(`Catalog (${docs.length})`, docs.length ? table({
+      section(h("span", { class: "fn-grow" }, `Catalog (${docs.length})`,
+        docs.some((d) => d.file_name) ? h("a", { class: "tk-btn fn-filebtn", href: "/api/documents/export", download: "", title: "Every stored file in one zip, named by date and source, with the catalog as a spreadsheet" }, icon("download", 16), " Download all") : null),
+        docs.length ? table({
         columns: ["Date", "Type", "From", "Description", "Applied to", "Notes", ""],
         rows: docs.map((d) => [
           h("span", { class: "fn-nowrap" }, day(d.doc_date ?? d.added_at)),
@@ -29,7 +31,9 @@ export const DocumentsView = (): View => ({
           h("span", { class: "fn-desc" }, link(d)),
           d.applied_to ? applied(d) : h("span", { class: "fn-pill fn-pill-maybe fn-pill-sm" }, "Not filed yet"),
           clamp(editable({ value: d.notes ?? "", display: d.notes || "—", save: (v) => patch(d, { notes: v }) }), d.notes ?? ""),
-          removeBtn(`document #${d.id} from the catalog`, () => send("DELETE", `/api/documents/${d.id}`)),
+          h("span", { class: "fn-row fn-tight fn-nowrap" },
+            d.file_name ? h("a", { class: "fn-x fn-dl", href: `/api/documents/${d.id}/file?download=1`, download: "", title: `Download ${d.file_name}`, "aria-label": `Download ${d.file_name}` }, icon("download", 16)) : null,
+            removeBtn(`document #${d.id} from the catalog`, () => send("DELETE", `/api/documents/${d.id}`))),
         ]),
         sortable: true,
       }) : h("p", { class: "fn-muted" }, "Nothing yet.")),

@@ -48,18 +48,20 @@ pages are a bottom tab bar. Pages rise in and charts draw in, unless the system 
   theirs. Each marker's page has general background on the test (what it
   measures, how much is inherited, what it's read with, published cutoffs, with
   sources), the full table and the names labs print for it.
-- **Supplements:** each practitioner's plan as written (their pick, dose and link,
-  and what you take in its place), then the routine by time of day (on waking, with breakfast, midday,
-  with dinner, bedtime, apart from meals): each product's dose, how often,
-  directions, who recommended it, a link to the product, and whether it's taken,
-  not started yet or stopped. When you take a different product than the plan named,
-  the plan's pick and its link stay on the row. Stopped ones stay in a list below.
+- **Supplements**, in two sub-pages. **Routine:** your own sections (start with the times of
+  day; rename, recolor, reorder, add or delete them), each with its products' dose, how often,
+  directions and whether it's taken or not started; add a product to a section from the bank, move it
+  to another, or take it out (it stays in the bank). **Bank:** every product on file, each
+  practitioner's recommendations as written (their pick, dose and link, and what you take in its
+  place), who recommended each, where you buy it, and which routine section it's in; add new ones
+  here. Stopped ones stay in a list below.
 - **About me:** what Claude reads first: your own words (what to call you,
   about you, goals, health history, care team, care preferences), care to-dos
   (to do, waiting on someone, done, with due dates) and short memories Claude
   saved from your chats. Edit or delete any of it here.
 - **Documents:** upload from your phone's camera or file picker (several at once).
-  Anything not yet read shows "Not filed yet" until Claude files it.
+  Anything not yet read shows "Not filed yet" until Claude files it. Download any file, or all of
+  them in one zip (named by date and source, with the catalog as a spreadsheet).
 - **Backlog:** ideas for making the dashboard better, added on the page or by
   Claude through the connector; tick them off as they ship.
 - **Log:** every change, the nightly backups and a "back up now" button, and
@@ -101,7 +103,8 @@ pages are a bottom tab bar. Pages rise in and charts draw in, unless the system 
 | `recipe_items` | an ingredient linked to a saved food and how many of its servings go into the batch; a portion's values are worked out from these |
 | `markers` | a canonical test (slug, name, panel, the unit it's charted in) |
 | `marker_aliases` | the names labs print for a marker |
-| `supplements` | product, brand, dose as written, time of day, how often, directions, purpose, who recommended it, where it's bought, product link, the plan's product and link when another is taken, `taking` / `planned` / `stopped` with start and stop dates |
+| `routine_sections` | the routine's sections, the owner's own: name, order, color |
+| `supplements` | the bank: product, brand, dose as written, its routine section (none = bank only), how often, directions, purpose, who recommended it, where it's bought, product link, the plan's product and link when another is taken, `taking` / `planned` / `stopped` with start and stop dates |
 | `profile` | the About me sections, in the owner's words: `name`, `about`, `goals`, `history`, `care_team`, `preferences` |
 | `care_todos` | title, details, due date, `open` / `waiting` / `done`, added from the dashboard or by Claude |
 | `memories` | one-sentence facts or preferences saved from chats, editable and deletable on the dashboard |
@@ -140,7 +143,8 @@ PUT    /api/labs                         {drawn_on, lab?, document_id?, results:
 PATCH  /api/labs/:id | DELETE /api/labs/:id
 GET    /api/documents | POST {…metadata} | PATCH /:id | DELETE /:id
 PUT    /api/documents/:id/file           raw body, Content-Type + X-Filename headers
-GET    /api/documents/:id/file
+GET    /api/documents/:id/file           ?download=1 saves it instead of opening it
+GET    /api/documents/export             every stored file + catalog.csv, as a zip
 GET    /api/profile                      About me sections, care to-dos, memories
 PUT    /api/profile/:section             {value} (empty clears it)
 POST   /api/todos {title, details?, due_on?, status?} | PATCH /api/todos/:id | DELETE /api/todos/:id

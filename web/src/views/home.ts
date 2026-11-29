@@ -1,5 +1,5 @@
 import type { View } from "@brainbot/web-toolkit/shell";
-import { api, type CareTodo, type Overview, type Supplement, type Target, type WeekSummary } from "../api";
+import { api, type CareTodo, type Overview, type RoutineSection, type Supplement, type Target, type WeekSummary } from "../api";
 import { amt, day, h, longDay, num, shortDay, todayIso } from "../fmt";
 import { icon } from "../icons";
 import { grid2 as grid, list, muted, section, tile, tiles } from "../ui";
@@ -16,7 +16,8 @@ const greeting = () => {
 /** The check-in: what's waiting on you, where the last labs and baseline week stand, and the routine. */
 export const HomeView = (): View => ({
   async mount(el) {
-    const [o, w, p, supps] = await Promise.all([api.overview(), api.weeks(), api.profile(), api.supplements()]);
+    const [o, w, p, bank] = await Promise.all([api.overview(), api.weeks(), api.profile(), api.supplements()]);
+    const supps = bank.supplements;
     const open = p.todos.filter((t) => t.status !== "done");
     const last = w.weeks[0] ?? null;
     const taking = supps.filter((s) => s.status === "taking");
@@ -46,7 +47,7 @@ export const HomeView = (): View => ({
       ),
       grid2(
         section(h("span", {}, icon("apple", 16), " Baseline week"), baseline(last, w.targets)),
-        section(h("span", {}, icon("pill", 16), " Supplements"), routine(supps)),
+        section(h("span", {}, icon("pill", 16), " Supplements"), routine(bank)),
       ),
       grid2(
         section(h("span", {}, icon("file", 16), " Documents"), o.unfiled_documents
@@ -100,16 +101,14 @@ function baseline(w: WeekSummary | null, targets: Target[]): HTMLElement {
     h("a", { class: "fn-more", href: "#food" }, "All weeks →"));
 }
 
-const SLOTS: [Supplement["timing"], string][] = [["waking", "On waking"], ["breakfast", "Breakfast"], ["midday", "Midday"], ["dinner", "Dinner"], ["bedtime", "Bedtime"], ["apart", "Apart from meals"], ["anytime", "Any time"]];
-
-/** How many you take at each time of day, and anything on the plan not started. */
-function routine(supps: Supplement[]): HTMLElement {
+/** How many you take in each routine section, and anything on the plan not started. */
+function routine({ supplements: supps, sections }: { supplements: Supplement[]; sections: RoutineSection[] }): HTMLElement {
   const taking = supps.filter((s) => s.status === "taking");
   const planned = supps.filter((s) => s.status === "planned");
   return h("div", {},
-    list(SLOTS.map(([slot, label]) => [label, taking.filter((s) => s.timing === slot)] as const).filter(([, ss]) => ss.length).map(([label, ss]) =>
+    list(sections.map((sec) => [sec.name, taking.filter((s) => s.section_id === sec.id)] as const).filter(([, ss]) => ss.length).map(([label, ss]) =>
       h("span", { class: "fn-li" }, label, h("span", { class: "fn-muted fn-clamp", title: ss.map((s) => s.name).join(", ") }, ss.map((s) => s.name).join(", ")))),
     "Nothing in the routine yet."),
     planned.length ? h("p", { class: "fn-muted fn-note" }, `Not started: ${planned.map((s) => s.name).join(", ")}`) : null,
-    h("a", { class: "fn-more", href: "#supplements" }, "Supplements →"));
+    h("a", { class: "fn-more", href: "#supplements" }, "Supplement routine →"));
 }

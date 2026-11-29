@@ -112,23 +112,47 @@ a.fn-srclink:hover .fn-src { filter: brightness(1.2); }
 .fn-supp-table .tk-table td { vertical-align: top; }
 /* Headers sit on the tinted card (no toolkit band), underlined in the section's color. */
 .fn-supp-table .tk-table thead th { background: transparent; color: var(--fg-muted); font-weight: 600; font-size: 12px; padding-top: 2px; border-bottom: 1px solid color-mix(in srgb, var(--slot, var(--fg-muted)) 40%, transparent); }
-.fn-supp-routine th:nth-child(1) { width: 30%; }
+/* Product, Dose, How often, Directions, Status, Section, × */
+.fn-supp-routine th:nth-child(1) { width: 27%; }
 .fn-supp-routine th:nth-child(2) { width: 11%; }
-.fn-supp-routine th:nth-child(3) { width: 12%; }
-.fn-supp-routine th:nth-child(4) { width: 10%; }
-.fn-supp-routine th:nth-child(6) { width: 11%; }
+.fn-supp-routine th:nth-child(3) { width: 10%; }
+.fn-supp-routine th:nth-child(5) { width: 11%; }
+.fn-supp-routine th:nth-child(6) { width: 14%; }
 .fn-supp-routine th:nth-child(7) { width: 36px; }
-.fn-supp-table:not(.fn-supp-routine) .tk-table { min-width: 560px; }
-.fn-supp-table:not(.fn-supp-routine) th:nth-child(1) { width: 50%; }
-.fn-supp-table:not(.fn-supp-routine) th:nth-child(2) { width: 18%; }
-/* each time of day gets its own tint, morning warm to night cool, and folds away */
+.fn-supp-bank .tk-table td { vertical-align: top; }
+.fn-supp-table:not(.fn-supp-routine, .fn-supp-bank) .tk-table { min-width: 560px; }
+.fn-supp-table:not(.fn-supp-routine, .fn-supp-bank) th:nth-child(1) { width: 50%; }
+.fn-supp-table:not(.fn-supp-routine, .fn-supp-bank) th:nth-child(2) { width: 18%; }
+/* the bank: Product, Brand, Dose, Why, Recommended by, In the routine, Status, × */
+.fn-supp-bank .tk-table { min-width: 940px; }
+.fn-supp-bank th:nth-child(1) { width: 23%; }
+.fn-supp-bank th:nth-child(2) { width: 12%; }
+.fn-supp-bank th:nth-child(3) { width: 10%; }
+.fn-supp-bank th:nth-child(4) { width: 15%; }
+.fn-supp-bank th:nth-child(5) { width: 14%; }
+.fn-supp-bank th:nth-child(6) { width: 12%; }
+.fn-supp-bank th:nth-child(8) { width: 36px; }
+/* each routine section has its own tint (its color) and folds away */
 .fn-supp-fold { --slot: var(--fg-muted); border-left: 3px solid var(--slot); background: color-mix(in srgb, var(--slot) 5%, var(--card)); }
-.fn-slot-waking { --slot: var(--maybe); }
-.fn-slot-breakfast { --slot: color-mix(in srgb, var(--maybe) 50%, var(--no)); }
-.fn-slot-midday { --slot: var(--yes); }
-.fn-slot-dinner { --slot: var(--link); }
-.fn-slot-bedtime { --slot: var(--accent); }
-.fn-slot-apart { --slot: color-mix(in srgb, var(--yes) 50%, var(--link)); }
+.fn-color-amber { --slot: var(--maybe); }
+.fn-color-orange { --slot: color-mix(in srgb, var(--maybe) 50%, var(--no)); }
+.fn-color-red { --slot: var(--no); }
+.fn-color-green { --slot: var(--yes); }
+.fn-color-teal { --slot: color-mix(in srgb, var(--yes) 50%, var(--link)); }
+.fn-color-blue { --slot: var(--link); }
+.fn-color-violet { --slot: var(--accent); }
+.fn-color-grey { --slot: var(--fg-muted); }
+/* a section's tools: rename, recolor, move, delete; and the add-from-bank picker */
+.fn-sectools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: -4px 0 14px; padding-bottom: 12px;
+  border-bottom: 1px solid var(--hairline); font-size: 13px; color: var(--fg-faint); }
+.fn-sectool .fn-edit { color: var(--fg); }
+.fn-sectools .fn-iconbtn { padding: 4px 10px; font-size: 14px; line-height: 1.2; }
+.fn-sectools .fn-iconbtn:disabled { opacity: 0.35; cursor: default; }
+.fn-sec-del { margin-left: auto; padding: 5px 11px; font-size: 13px; color: var(--fg-muted); }
+.fn-sec-del:hover { color: var(--no); background: var(--no-bg); }
+.fn-sec-empty { margin: 4px 0 0; font-size: 13.5px; }
+.fn-supp-pick { margin-top: 12px; }
+.fn-supp-pick .fn-input { flex: 0 1 340px; }
 .fn-supp-fold > summary { list-style: none; cursor: pointer; }
 .fn-supp-fold > summary::-webkit-details-marker { display: none; }
 .fn-supp-fold > summary h2::after { content: "›"; margin-left: auto; color: var(--fg-faint); font-size: 20px; line-height: 1; transition: transform var(--dur-fast) var(--ease); }
@@ -208,4 +232,8 @@ a.fn-srclink:hover .fn-src { filter: brightness(1.2); }
 .fn-secmap-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fn-secmap-count { color: var(--fg-faint); font-size: 12px; font-variant-numeric: tabular-nums; }
 .fn-secmap-out { color: var(--no); background: var(--no-bg); border-radius: 999px; padding: 1px 7px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+
+/* documents: a download icon beside each file's remove button */
+.fn-dl { display: inline-grid; place-items: center; padding: 4px; }
+.fn-dl:hover { color: var(--link); background: var(--link-bg); }
 

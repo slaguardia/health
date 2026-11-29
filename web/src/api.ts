@@ -60,11 +60,14 @@ export type Doc = {
 };
 export type Supplement = {
   id: number; name: string; brand: string | null; dose: string | null;
-  timing: "waking" | "breakfast" | "midday" | "dinner" | "bedtime" | "apart" | "anytime";
+  /** The routine section it's taken in; null = in the bank only. */
+  section_id: number | null;
   frequency: string | null; directions: string | null; purpose: string | null; recommended_by: string | null; bought_from: string | null;
   status: "taking" | "planned" | "stopped"; started_on: string | null; stopped_on: string | null; notes: string | null; created_at: string;
   url: string | null; plan_product: string | null; plan_url: string | null;
 };
+export type SectionColor = "amber" | "orange" | "red" | "green" | "teal" | "blue" | "violet" | "grey";
+export type RoutineSection = { id: number; name: string; sort: number; color: SectionColor };
 export type CareTodo = { id: number; title: string; details: string | null; due_on: string | null; status: "open" | "waiting" | "done"; source: "dashboard" | "claude"; created_at: string; done_at: string | null };
 export type Memory = { id: number; text: string; source: "dashboard" | "claude"; created_at: string; updated_at: string | null };
 export type Profile = { profile: Record<string, string>; updated: Record<string, string>; todos: CareTodo[]; memories: Memory[] };
@@ -97,7 +100,7 @@ export const api = {
   documents: () => get<{ documents: Doc[] }>("/api/documents").then((d) => d.documents),
   activity: () => get<{ activity: Activity[] }>("/api/activity").then((d) => d.activity),
   keys: () => get<{ keys: AccessKey[] }>("/api/keys").then((d) => d.keys),
-  supplements: () => get<{ supplements: Supplement[] }>("/api/supplements").then((d) => d.supplements),
+  supplements: () => get<{ supplements: Supplement[]; sections: RoutineSection[] }>("/api/supplements"),
   profile: () => get<Profile>("/api/profile"),
   backlog: () => get<{ backlog: BacklogItem[] }>("/api/backlog").then((d) => d.backlog),
   backups: () => get<{ backups: { name: string; size: number }[] }>("/api/backups").then((d) => d.backups),

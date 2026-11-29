@@ -81,8 +81,8 @@ const RESULT = z.object({
 const supplementFields = {
   brand: z.string().optional(),
   dose: z.string().optional().describe("As written, e.g. '2 softgels', '1 scoop (10–20 g)'"),
-  timing: z.enum(["waking", "breakfast", "midday", "dinner", "bedtime", "apart", "anytime"]).optional()
-    .describe("waking = on waking, before breakfast; apart = away from meals; anytime = no set time"),
+  section_id: z.number().int().nullable().optional()
+    .describe("Which routine section it's taken in (ids from list_supplements' sections, e.g. 'With breakfast'); null = in the bank only, not in the routine"),
   frequency: z.string().optional().describe("e.g. 'Daily', 'Every other day'"),
   directions: z.string().optional().describe("How to take it, e.g. 'empty stomach, 2 h from coffee'"),
   purpose: z.string().optional(),
@@ -124,8 +124,10 @@ function server(): McpServer {
       "A portion's values come from the ingredients linked to saved foods (link_recipe_ingredient, amounts for the whole batch, with portions set); only typed-in values when nothing is linked.\n\n" +
       "Logging food: list_foods (or get_overview's recent_foods) for the id, then log_food with servings (convert grams with serving_grams). Not saved yet? Find the values (label, USDA or the maker's page), add_food with its source, then log it. " +
       "Targets are the owner's own; only set_target when they give you a number.\n\n" +
-      "Supplements: list_supplements is the routine they and their practitioner set, grouped by time of day. Record changes they tell you about with add_supplement or update_supplement " +
-      "(status 'stopped' when they stop one, so the history stays); copy doses and directions as they or the plan word them.",
+      "Supplements: list_supplements returns their bank (every product, with who recommended it) and the routine's sections, which are their own (named and ordered by them, e.g. 'With breakfast'). " +
+      "A supplement with a section_id is in the routine. Record changes they tell you about with add_supplement or update_supplement " +
+      "(status 'stopped' when they stop one, so the history stays; section_id null takes it out of the routine but keeps it in the bank); copy doses and directions as they or the plan word them. " +
+      "add_routine_section only when they ask for a new section.",
   });
 
   // --- reads ---
@@ -287,17 +289,22 @@ function server(): McpServer {
 
   // --- supplements ---
   s.registerTool("list_supplements", {
-    description: "The supplement routine: each product with dose, time of day, how often, directions, why, who recommended it, where it's bought, and whether it's being taken, planned, or stopped.",
+    description: "The supplement bank and routine: every product with dose, routine section (section_id, null = bank only), how often, directions, why, who recommended it, where it's bought, and whether it's being taken, planned, or stopped; plus the routine's sections in order.",
     annotations: { readOnlyHint: true },
   }, () => reply(api("GET", "/api/supplements")));
   s.registerTool("add_supplement", {
-    description: "Add a supplement to the routine. list_supplements first to avoid duplicates.",
+    description: "Add a supplement to the bank, and to a routine section if section_id is given. list_supplements first to avoid duplicates.",
     inputSchema: { name: z.string().min(1), ...supplementFields },
   }, (a) => reply(api("POST", "/api/supplements", defined(a))));
   s.registerTool("update_supplement", {
-    description: "Change a supplement's dose, timing, directions or status. Set status 'stopped' when they stop one (the stop date defaults to today).",
+    description: "Change a supplement's dose, routine section, directions or status. Set status 'stopped' when they stop one (the stop date defaults to today).",
     inputSchema: { id: z.number().int(), name: z.string().optional(), ...supplementFields },
   }, ({ id, ...rest }) => reply(api("PATCH", `/api/supplements/${id}`, defined(rest))));
+
+  s.registerTool("add_routine_section", {
+    description: "Add a section to the supplement routine (it goes last), e.g. 'Pre-workout'. Only when the owner asks for one.",
+    inputSchema: { name: z.string().min(1), color: z.enum(["amber", "orange", "red", "green", "teal", "blue", "violet", "grey"]).optional() },
+  }, (a) => reply(api("POST", "/api/routine-sections", defined(a))));
 
   // --- documents: the catalog, never the stored files ---
   s.registerTool("list_documents", {

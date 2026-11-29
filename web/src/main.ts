@@ -13,7 +13,7 @@ import { LabsView, MarkerView } from "./views/labs";
 import { DocumentsView } from "./views/documents";
 import { LogView } from "./views/log";
 import { BacklogView } from "./views/backlog";
-import { SupplementsView } from "./views/supplements";
+import { SupplementBankView, SupplementsView } from "./views/supplements";
 import { AboutMeView } from "./views/me";
 import { startLive } from "./live";
 import { icon } from "./icons";
@@ -29,14 +29,15 @@ const routes: Record<string, () => View> = {
   "labs": LabsView,
   "marker/": MarkerView,
   "supplements": SupplementsView,
+  "supplements/bank": SupplementBankView,
   "me": AboutMeView,
   "documents": DocumentsView,
   "backlog": BacklogView,
   "log": LogView,
 };
 
-// The shared soft shell: icon sidebar that folds to a rail, Food's sub-pages in a
-// collapsible group (tabs on the page on a phone), no blank flash between pages.
+// The shared soft shell: icon sidebar that folds to a rail, Food's and Supplements'
+// sub-pages in collapsible groups (tabs on the page on a phone), no blank flash between pages.
 const { rerender } = softApp(routes, {
   title: "health",
   nav: [
@@ -47,7 +48,10 @@ const { rerender } = softApp(routes, {
       { label: "Saved foods", href: "#foods", match: /^(foods$|food\/)/ },
     ] },
     { label: "Labs", href: "#labs", icon: icon("flask", 18), match: /^marker\// },
-    { label: "Supplements", href: "#supplements", icon: icon("pill", 18), short: "Supps" },
+    { label: "Supplements", href: "#supplements", icon: icon("pill", 18), short: "Supps", match: /^supplements\//, children: [
+      { label: "Routine", href: "#supplements", match: /^supplements$/ },
+      { label: "Bank", href: "#supplements/bank", match: /^supplements\/bank/ },
+    ] },
     { label: "About me", href: "#me", icon: icon("user", 18), short: "Me" },
     { label: "Documents", href: "#documents", icon: icon("file", 18), short: "Docs" },
     { label: "Backlog", href: "#backlog", icon: icon("list", 18) },

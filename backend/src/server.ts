@@ -5,6 +5,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import express, { NextFunction, Request, Response } from "express";
 import { db, filesDir, logActivity } from "./store";
 import { dailySeries, day, draws, food, foods, markerHistory, markers, nutrients, overview, progress, recipe, recipes, targets, today, week, weeks } from "./calc";
@@ -71,14 +72,13 @@ const MARKER = ["name", "panel", "unit", "notes", "sort"];
 const RESULT = ["drawn_on", "lab", "marker_id", "name_on_report", "value", "value_text", "unit", "ref_low", "ref_high", "ref_text", "flag", "document_id", "notes"];
 const DOCUMENT = ["doc_date", "type", "issuer", "description", "applied_to", "notes", "added_at"];
 const SOURCE_KINDS = ["label", "usda", "web", "manual"];
-const SUPPLEMENT = ["name", "brand", "dose", "timing", "frequency", "directions", "purpose", "recommended_by", "bought_from", "status", "started_on", "stopped_on", "notes", "url", "plan_product", "plan_url"];
-const TIMINGS = ["waking", "breakfast", "midday", "dinner", "bedtime", "apart", "anytime"];
+const SUPPLEMENT = ["name", "brand", "dose", "section_id", "frequency", "directions", "purpose", "recommended_by", "bought_from", "status", "started_on", "stopped_on", "notes", "url", "plan_product", "plan_url"];
 const STATUSES = ["taking", "planned", "stopped"];
 
 /** Check a supplement's fields; stopping one without a date stops it today. */
 function supplementFields(body: any): Record<string, unknown> {
   const f = pick(body, SUPPLEMENT);
-  if (f.timing != null && !TIMINGS.includes(f.timing as string)) throw new Bad(`timing must be one of ${TIMINGS.join(", ")}`);
+  if (f.section_id != null && !db().prepare("SELECT 1 FROM routine_sections WHERE id=?").get(f.section_id)) throw new Bad("section_id must be one of the routine's sections (GET /api/routine-sections), or null for the bank only");
   if (f.status != null && !STATUSES.includes(f.status as string)) throw new Bad(`status must be one of ${STATUSES.join(", ")}`);
   for (const k of ["started_on", "stopped_on"]) if (f[k] != null) date(f[k], k);
   for (const k of ["url", "plan_url"]) if (f[k] != null && !/^https?:\/\/\S+$/.test(String(f[k]))) throw new Bad(`${k} must be a web address starting with https://`);
@@ -96,6 +96,43 @@ function todoFields(body: any): Record<string, unknown> {
   if (f.status !== undefined) f.done_at = f.status === "done" ? new Date().toISOString().slice(0, 19).replace("T", " ") : null;
   return f;
 }
+/** A plain (stored, uncompressed) zip: the files are photos and PDFs, already compressed. */
+function zip(files: { name: string; data: Buffer }[]): Buffer {
+  const now = new Date();
+  const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  const locals: Buffer[] = [], central: Buffer[] = [];
+  let offset = 0;
+  for (const f of files) {
+    const name = Buffer.from(f.name, "utf8"), crc = zlib.crc32(f.data), size = f.data.length;
+    const head = Buffer.alloc(30);
+    head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(0x0800, 6); head.writeUInt16LE(0, 8);
+    head.writeUInt16LE(time, 10); head.writeUInt16LE(date, 12); head.writeUInt32LE(crc, 14); head.writeUInt32LE(size, 18); head.writeUInt32LE(size, 22);
+    head.writeUInt16LE(name.length, 26); head.writeUInt16LE(0, 28);
+    const dir = Buffer.alloc(46);
+    dir.writeUInt32LE(0x02014b50, 0); dir.writeUInt16LE(20, 4); dir.writeUInt16LE(20, 6); dir.writeUInt16LE(0x0800, 8); dir.writeUInt16LE(0, 10);
+    dir.writeUInt16LE(time, 12); dir.writeUInt16LE(date, 14); dir.writeUInt32LE(crc, 16); dir.writeUInt32LE(size, 20); dir.writeUInt32LE(size, 24);
+    dir.writeUInt16LE(name.length, 28); dir.writeUInt32LE(offset, 42);
+    locals.push(head, name, f.data);
+    central.push(dir, name);
+    offset += 30 + name.length + size;
+  }
+  const cd = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+const SECTION_COLORS = ["amber", "orange", "red", "green", "teal", "blue", "violet", "grey"];
+function sectionFields(body: any): Record<string, unknown> {
+  const f = pick(body, ["name", "color"]);
+  if (f.name !== undefined) f.name = String(f.name ?? "").trim() || null;
+  if ("name" in f && !f.name) throw new Bad("name can't be empty");
+  if (f.color != null && !SECTION_COLORS.includes(f.color as string)) throw new Bad(`color must be one of ${SECTION_COLORS.join(", ")}`);
+  return f;
+}
+const sectionName = (id: unknown) =>
+  (db().prepare("SELECT name FROM routine_sections WHERE id=?").get(id) as { name: string } | undefined)?.name ?? `section #${id}`;
 const supplementName = (id: unknown) => {
   const s = db().prepare("SELECT name, brand FROM supplements WHERE id=?").get(id) as { name: string; brand: string | null } | undefined;
   return s ? (s.brand ? `${s.name} (${s.brand})` : s.name) : `supplement #${id}`;
@@ -515,8 +552,9 @@ export function createApp() {
     res.json({ ok: true });
   }));
 
-  // --- supplements: the routine, by time of day ---
-  app.get("/api/supplements", (_req, res) => res.json({ supplements: db().prepare("SELECT * FROM supplements ORDER BY id").all() }));
+  // --- supplements: the bank (every product) and the routine (the ones with a section) ---
+  const sections = () => db().prepare("SELECT * FROM routine_sections ORDER BY sort, id").all();
+  app.get("/api/supplements", (_req, res) => res.json({ supplements: db().prepare("SELECT * FROM supplements ORDER BY id").all(), sections: sections() }));
   app.post("/api/supplements", wrap((req, res) => {
     need(req.body.name, "name");
     const id = insert("supplements", supplementFields(req.body));
@@ -526,7 +564,11 @@ export function createApp() {
   app.patch("/api/supplements/:id", wrap((req, res) => {
     const fields = supplementFields(req.body);
     update("supplements", "id", req.params.id, fields);
-    changed(fields.status === "stopped" ? `Stopped ${supplementName(req.params.id)}` : `Updated ${supplementName(req.params.id)}: ${describe(fields)}`);
+    const { section_id, ...rest } = fields;
+    const moved = section_id === undefined ? null : section_id === null ? "out of the routine (still in the bank)" : `to ${sectionName(section_id)}`;
+    changed(fields.status === "stopped" ? `Stopped ${supplementName(req.params.id)}`
+      : moved && !Object.keys(rest).length ? `Moved ${supplementName(req.params.id)} ${moved}`
+      : `Updated ${supplementName(req.params.id)}: ${describe(fields)}`);
     res.json({ ok: true });
   }));
   app.delete("/api/supplements/:id", wrap((req, res) => {
@@ -534,6 +576,42 @@ export function createApp() {
     const r = db().prepare("DELETE FROM supplements WHERE id=?").run(req.params.id);
     if (!r.changes) throw new Bad("supplement not found");
     changed(`Removed supplement ${name}`);
+    res.json({ ok: true });
+  }));
+
+  // --- routine sections: the owner's own (named, ordered, tinted) ---
+  app.get("/api/routine-sections", (_req, res) => res.json({ sections: sections() }));
+  app.post("/api/routine-sections", wrap((req, res) => {
+    const f = sectionFields({ color: "grey", ...req.body });
+    need(f.name, "name");
+    const sort = (db().prepare("SELECT COALESCE(MAX(sort), 0) + 1 AS n FROM routine_sections").get() as { n: number }).n;
+    const id = insert("routine_sections", { ...f, sort });
+    changed(`Added routine section ${f.name}`);
+    res.status(201).json({ id });
+  }));
+  app.patch("/api/routine-sections/:id", wrap((req, res) => {
+    const before = sectionName(req.params.id);
+    const f = sectionFields(req.body);
+    update("routine_sections", "id", req.params.id, f);
+    changed(f.name && f.name !== before ? `Renamed routine section ${before} to ${f.name}` : `Updated routine section ${before}: ${describe(f)}`);
+    res.json({ ok: true });
+  }));
+  // The whole order at once: {ids: [3, 1, 2, …]}.
+  app.put("/api/routine-sections/order", wrap((req, res) => {
+    const ids: unknown[] = Array.isArray(req.body.ids) ? req.body.ids : [];
+    const all = (sections() as { id: number }[]).map((s) => s.id);
+    if (ids.length !== all.length || !all.every((id) => ids.includes(id))) throw new Bad("ids must list every section once");
+    db().transaction(() => ids.forEach((id, i) => db().prepare("UPDATE routine_sections SET sort=? WHERE id=?").run(i + 1, id)))();
+    changed("Reordered the routine's sections");
+    res.json({ ok: true });
+  }));
+  // Its supplements stay in the bank, out of the routine (section_id goes null).
+  app.delete("/api/routine-sections/:id", wrap((req, res) => {
+    const name = sectionName(req.params.id);
+    const n = (db().prepare("SELECT COUNT(*) AS n FROM supplements WHERE section_id=?").get(req.params.id) as { n: number }).n;
+    const r = db().prepare("DELETE FROM routine_sections WHERE id=?").run(req.params.id);
+    if (!r.changes) throw new Bad("section not found");
+    changed(`Removed routine section ${name}${n ? ` (${n} supplement${n === 1 ? "" : "s"} back to the bank only)` : ""}`);
     res.json({ ok: true });
   }));
 
@@ -622,12 +700,37 @@ export function createApp() {
     changed(`Stored file ${name} on document #${req.params.id}`);
     res.json({ ok: true, sha });
   }));
+  // Every stored original in one zip, named by date, type and source, with the catalog as a CSV.
+  app.get("/api/documents/export", wrap((_req, res) => {
+    const docs = db().prepare("SELECT * FROM documents ORDER BY COALESCE(doc_date, added_at), id").all() as any[];
+    const used = new Set<string>();
+    const entries: { name: string; data: Buffer }[] = [];
+    for (const d of docs) {
+      if (!d.file_sha) continue;
+      const file = path.join(filesDir, d.file_sha + d.file_ext);
+      if (!fs.existsSync(file)) continue;
+      const base = cleanName([String(d.doc_date ?? d.added_at).slice(0, 10), d.type, d.issuer, d.description].filter(Boolean).join(" - ")).replace(/[/:*?<>|]/g, "-").slice(0, 120);
+      let name = `${base}${d.file_ext}`;
+      for (let n = 2; used.has(name); n++) name = `${base} (${n})${d.file_ext}`;
+      used.add(name);
+      entries.push({ name: `documents/${name}`, data: fs.readFileSync(file) });
+    }
+    const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [["id", "date", "type", "from", "description", "applied_to", "notes", "file"].join(","),
+      ...docs.map((d) => [d.id, d.doc_date ?? d.added_at, d.type, d.issuer, d.description, d.applied_to, d.notes, d.file_name].map(cell).join(","))].join("\n");
+    entries.push({ name: "documents/catalog.csv", data: Buffer.from(csv + "\n") });
+    res.set("Content-Type", "application/zip");
+    res.set("Content-Disposition", `attachment; filename="health-documents-${today()}.zip"`);
+    res.send(zip(entries));
+  }));
   app.get("/api/documents/:id/file", (req, res) => {
     const d = db().prepare("SELECT * FROM documents WHERE id=?").get(req.params.id) as any;
     if (!d?.file_sha) return res.status(404).json({ error: "no file stored for this document" });
     res.set("Content-Type", d.mime);
     const name = cleanName(String(d.file_name));
-    res.set("Content-Disposition", `inline; filename="${name.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`);
+    // ?download=1 saves it instead of opening it in the browser.
+    const how = req.query.download ? "attachment" : "inline";
+    res.set("Content-Disposition", `${how}; filename="${name.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`);
     res.sendFile(path.join(filesDir, d.file_sha + d.file_ext));
   });
   app.delete("/api/documents/:id", wrap((req, res) => {

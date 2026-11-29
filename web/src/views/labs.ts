@@ -47,10 +47,10 @@ export const LabsView = (): View => ({
       h("div", { class: "fn-labs-layout" },
         h("div", { class: "fn-labs-main" },
           ...[...panels].map(([panel, ms]) => Object.assign(section(`${panel} (${ms.length})`, h("div", { class: "fn-markers" }, ...ms.map(markerCard))), { id: panelId(panel) })),
-          draws.length > 1 ? Object.assign(section("Every draw", table({
+          draws.length > 1 ? Object.assign(section("Test history", table({
             columns: ["Drawn", "Lab", "Results", "Outside range"],
             rows: draws.map((d) => [day(d.drawn_on), d.lab || "—", String(d.results), d.out_of_range.length ? d.out_of_range.map((r) => r.marker).join(", ") : "None"]),
-          })), { id: "panel-every-draw" }) : ""),
+          })), { id: "panel-test-history" }) : ""),
         sectionMap([...panels].map(([panel, ms]) => ({ id: panelId(panel), label: panel, count: ms.length, out: ms.filter((m) => m.latest?.out_of_range).length })),
           draws.length > 1)),
     );
@@ -70,7 +70,7 @@ function goTo(id: string): void {
 /** A section map beside the panels (wide screens): every panel with its marker count and how
  *  many are outside range, the one in view lit as you scroll. Phones use the jump select. */
 function sectionMap(items: { id: string; label: string; count: number; out: number }[], draws: boolean): HTMLElement {
-  const all = [...items, ...(draws ? [{ id: "panel-every-draw", label: "Every draw", count: 0, out: 0 }] : [])];
+  const all = [...items, ...(draws ? [{ id: "panel-test-history", label: "Test history", count: 0, out: 0 }] : [])];
   const links = all.map((it) => {
     const a = h("a", { href: `#labs`, "data-target": it.id },
       h("span", { class: "fn-secmap-name" }, it.label),

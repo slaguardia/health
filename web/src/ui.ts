@@ -91,3 +91,9 @@ export function withTip<T extends Element>(target: T, content: (touch: boolean) 
   if (tap) target.addEventListener("click", (e) => { if (touch && tipOwner !== target) { e.preventDefault(); show(); } });
   return target;
 }
+
+/** Sub-page tabs, shown on a phone (wider screens list the sub-pages in the side nav). */
+export const pageTabs = (label: string, tabs: readonly (readonly [string, string])[], on: string) =>
+  h("nav", { class: "fn-tabs", "aria-label": label },
+    ...tabs.map(([href, text]) => h("a", { href, class: href === on ? "fn-tab fn-tab-on" : "fn-tab", ...(href === on ? { "aria-current": "page" } : {}) }, text)));
+

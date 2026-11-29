@@ -4,7 +4,7 @@ import { api, send, type Food, type FoodDetail, type Nutrient, type Recipe, type
 import { addDays, amt, cap, day, h, num, shortDay, todayIso, weekStart } from "../fmt";
 import { editable, parseNum } from "../edit";
 import { icon } from "../icons";
-import { muted, pageHead, section, tile, tiles, withTip } from "../ui";
+import { muted, pageHead, pageTabs, section, tile, tiles, withTip } from "../ui";
 import { DIRECTION, targetRows } from "./today";
 import { cookbook } from "./recipe";
 
@@ -14,8 +14,7 @@ let showArchived = false;
 
 // The Food page's three sub-pages: the weekly plan (estimates), the cookbook they draw on, and every saved food.
 const TABS = [["#food", "Weekly plan"], ["#recipes", "Recipes"], ["#foods", "Saved foods"]] as const;
-const tabs = (on: string) => h("nav", { class: "fn-tabs", "aria-label": "Food pages" },
-  ...TABS.map(([href, label]) => h("a", { href, class: href === on ? "fn-tab fn-tab-on" : "fn-tab", ...(href === on ? { "aria-current": "page" } : {}) }, label)));
+const tabs = (on: string) => pageTabs("Food pages", TABS, on);
 
 /** Weeks: a week of meal prep logged now and then as a baseline, estimated from recipe portions and saved foods. */
 export const FoodView = (): View => ({
