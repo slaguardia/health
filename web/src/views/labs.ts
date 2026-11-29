@@ -1,11 +1,11 @@
 import type { View } from "@brainbot/web-toolkit/shell";
 import { button, table } from "@brainbot/web-toolkit/components";
-import { api, send, type Draw, type LabResult, type Marker, type Range } from "../api";
+import { api, send, type LabResult, type Marker, type Range } from "../api";
 import { day, h, num, shortMonth } from "../fmt";
 import { rangeChart, type RangePoint } from "../chart";
 import { editable, parseNum } from "../edit";
 import { icon } from "../icons";
-import { list, muted, pageHead, removeBtn, section, tile, tiles } from "../ui";
+import { muted, pageHead, removeBtn, section, tile, tiles } from "../ui";
 import { MARKER_INFO, type MarkerInfo } from "../marker-info";
 
 const DISCLAIMER = "Each result is shown against the reference range printed on its own report, and flagged when it falls outside it. Each marker also has general background with its sources: what it measures, how much is inherited, and what it's read with. That describes the test, not your result.";
@@ -42,16 +42,63 @@ export const LabsView = (): View => ({
         tile({ label: "Outside the report's range", value: String(last?.out_of_range.length ?? 0), icon: "bell", tone: last?.out_of_range.length ? "no" : "yes", sub: "in the latest draw" }),
         tile({ label: "Markers tracked", value: String(markers.filter((m) => m.count).length), icon: "list", tone: "accent", sub: `${draws.length} draw${draws.length === 1 ? "" : "s"} on file` }),
       ),
-      last ? section(h("span", {}, icon("bell", 16), ` Outside the range in the ${day(last.drawn_on)} draw`), outList(last, markers)) : "",
       labBar([...panels.keys()], tracked.length, outCount),
-      ...[...panels].map(([panel, ms]) => Object.assign(section(`${panel} (${ms.length})`, h("div", { class: "fn-markers" }, ...ms.map(markerCard))), { id: panelId(panel) })),
-      draws.length > 1 ? section("Every draw", table({
-        columns: ["Drawn", "Lab", "Results", "Outside range"],
-        rows: draws.map((d) => [day(d.drawn_on), d.lab || "—", String(d.results), d.out_of_range.length ? d.out_of_range.map((r) => r.marker).join(", ") : "None"]),
-      })) : "",
+      // The panels, with a section map beside them on wide screens.
+      h("div", { class: "fn-labs-layout" },
+        h("div", { class: "fn-labs-main" },
+          ...[...panels].map(([panel, ms]) => Object.assign(section(`${panel} (${ms.length})`, h("div", { class: "fn-markers" }, ...ms.map(markerCard))), { id: panelId(panel) })),
+          draws.length > 1 ? Object.assign(section("Every draw", table({
+            columns: ["Drawn", "Lab", "Results", "Outside range"],
+            rows: draws.map((d) => [day(d.drawn_on), d.lab || "—", String(d.results), d.out_of_range.length ? d.out_of_range.map((r) => r.marker).join(", ") : "None"]),
+          })), { id: "panel-every-draw" }) : ""),
+        sectionMap([...panels].map(([panel, ms]) => ({ id: panelId(panel), label: panel, count: ms.length, out: ms.filter((m) => m.latest?.out_of_range).length })),
+          draws.length > 1)),
     );
   },
 });
+
+/** Scroll a panel into view and move focus to its heading. */
+function goTo(id: string): void {
+  const target = document.getElementById(id);
+  if (!target) return;
+  target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  const head = target.querySelector<HTMLElement>("h2") ?? target;
+  head.tabIndex = -1;
+  head.focus({ preventScroll: true });
+}
+
+/** A section map beside the panels (wide screens): every panel with its marker count and how
+ *  many are outside range, the one in view lit as you scroll. Phones use the jump select. */
+function sectionMap(items: { id: string; label: string; count: number; out: number }[], draws: boolean): HTMLElement {
+  const all = [...items, ...(draws ? [{ id: "panel-every-draw", label: "Every draw", count: 0, out: 0 }] : [])];
+  const links = all.map((it) => {
+    const a = h("a", { href: `#labs`, "data-target": it.id },
+      h("span", { class: "fn-secmap-name" }, it.label),
+      it.count ? h("span", { class: "fn-secmap-count" }, String(it.count)) : null,
+      it.out ? h("span", { class: "fn-secmap-out", title: `${it.out} outside range` }, `${it.out} out`) : null);
+    a.addEventListener("click", (e) => { e.preventDefault(); goTo(it.id); });
+    return a;
+  });
+  const nav = h("nav", { class: "fn-secmap", "aria-label": "Lab panels" }, h("p", { class: "fn-secmap-head" }, "On this page"), ...links);
+  // Light the last panel whose top has passed under the sticky filter bar (the first one
+  // before any has; the last one once the page can't scroll further).
+  const update = () => {
+    if (!nav.isConnected) { removeEventListener("scroll", onScroll); return; }
+    let on = all[0]?.id;
+    for (const it of all) if ((document.getElementById(it.id)?.getBoundingClientRect().top ?? Infinity) <= 120) on = it.id;
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) on = all[all.length - 1]?.id;
+    for (const a of links) {
+      const lit = a.dataset.target === on;
+      a.classList.toggle("fn-secmap-on", lit);
+      if (lit) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
+    }
+  };
+  let frame = 0;
+  const onScroll = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; update(); }); };
+  addEventListener("scroll", onScroll, { passive: true });
+  requestAnimationFrame(update);
+  return nav;
+}
 
 const panelId = (p: string) => `panel-${p.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
@@ -65,30 +112,12 @@ function labBar(panels: string[], all: number, out: number): HTMLElement {
   const jump = h("select", { class: "fn-input", "aria-label": "Jump to a panel" },
     h("option", { value: "" }, "Jump to a panel…"), ...panels.map((p) => h("option", { value: panelId(p) }, p)));
   jump.addEventListener("change", () => {
-    const target = document.getElementById(jump.value);
+    goTo(jump.value);
     jump.value = "";
-    if (!target) return;
-    target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-    const head = target.querySelector<HTMLElement>("h2, h3, .fn-card-title, header") ?? target;
-    head.tabIndex = -1;
-    head.focus({ preventScroll: true });
   });
   return h("div", { class: "fn-labbar" },
     h("div", { class: "fn-seg", role: "group", "aria-label": "Which markers" }, seg(`All markers (${all})`, !onlyOut, false), Object.assign(seg(`Outside range (${out})`, onlyOut, true), { title: "Markers whose most recent result is outside its printed range" })),
     jump);
-}
-
-/** Each result outside its range, and which of the markers it's read with are outside theirs too. */
-function outList(d: Draw, markers: Marker[]): HTMLElement {
-  const out = new Set(d.out_of_range.map((r) => r.marker_id));
-  const name = (id: string) => markers.find((m) => m.id === id)?.name ?? id;
-  return list(d.out_of_range.map((r) => {
-    const also = (MARKER_INFO[r.marker_id]?.readWith ?? []).filter((id) => out.has(id));
-    return h("span", { class: "fn-li" },
-    h("span", {}, h("a", { href: `#marker/${r.marker_id}` }, r.marker), h("small", {}, RANGE_WORD[r.range as Range] ?? r.range,
-      also.length ? ` · read with ${also.map(name).join(", ")}, also outside` : "")),
-    h("b", { class: "fn-num fn-out" }, `${r.value_text ?? num(r.value)} ${r.unit ?? ""}`, h("small", {}, r.ref_text ? `range ${r.ref_text}` : "")));
-  }), "Every result is within its printed range.");
 }
 
 const points = (rs: { drawn_on: string; value: number | null; unit: string | null; ref_low: number | null; ref_high: number | null; out_of_range: boolean; ref_text?: string | null; lab?: string }[], unit: string | null): RangePoint[] =>

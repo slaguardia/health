@@ -42,7 +42,7 @@ pages are a bottom tab bar. Pages rise in and charts draw in, unless the system 
   place, with one-tap re-logging. **Saved foods:** the library; each
   food's page shows every value with its source (label photo, USDA, web page or
   typed in) and when it was logged.
-- **Labs:** every marker grouped by panel (filter to those outside range, or jump to a panel), charted over time against the range
+- **Labs:** every marker grouped by panel (filter to those outside range; a section map beside the panels on wide screens lights the one in view and counts what is outside range in each, and a jump menu does the same on a phone), charted over time against the range
   printed on each result's own report (labs differ, so the band can shift from
   draw to draw); results outside it are flagged, with the related markers that are also outside
   theirs. Each marker's page has general background on the test (what it
