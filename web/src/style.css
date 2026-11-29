@@ -416,3 +416,20 @@ a.fn-srclink:hover .fn-src { filter: brightness(1.2); }
 .fn-prose .fn-textarea { min-height: 220px; }
 .fn-addrow + .fn-note { margin: 16px 0 0; }
 .fn-addrow > .fn-muted { align-self: center; }
+
+/* ---- Food sub-pages: Weeks, Recipes, Saved foods ---- */
+.fn-tabs { display: flex; gap: 4px; margin: -6px 0 22px; border-bottom: 1px solid var(--hairline); overflow-x: auto; }
+.fn-tab { padding: 8px 12px 10px; color: var(--fg-muted); text-decoration: none; font-weight: 600; font-size: 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.fn-tab:hover { color: var(--fg); }
+.fn-tab-on { color: var(--fg); border-bottom-color: var(--accent); }
+.fn-tabs + .fn-controls { margin-top: 0; }
+
+/* recipe ingredients, steps and notes: one line each, as a real list */
+.fn-prose .fn-edit:has(.fn-list) { white-space: normal; }
+.fn-list ul, .fn-list ol { margin: 0 0 10px; padding-left: 22px; }
+.fn-prose .fn-list li { display: list-item; margin: 4px 0; padding: 0 0 0 2px; border: 0; background: none; }
+.fn-list li::marker { color: var(--fg-faint); }
+.fn-prose .fn-list ol li { margin: 0 0 8px; }
+.fn-list ol li::marker { font-family: var(--font-num); font-weight: 700; color: var(--accent); }
+.fn-list-head { margin: 12px 0 4px; font-weight: 600; font-size: 13px; color: var(--fg-muted); }
+.fn-list > :last-child { margin-bottom: 0; }

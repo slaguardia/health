@@ -19,16 +19,16 @@ export const RecipeView = (): View => ({
       editable({ value: (r[key] as string | number | null) ?? "", display: r[key] == null || r[key] === "" ? "Add" : String(r[key]), empty: r[key] == null || r[key] === "",
         type: opts.numeric ? "number" : "text", placeholder: opts.placeholder, save: (v) => patch({ [key]: opts.numeric ? parseNum(v) : v || null }) }));
     const prose = (key: "ingredients" | "method" | "notes", hint: string) => h("div", { class: "fn-prose" },
-      editable({ value: r[key] ?? "", display: r[key] || hint, empty: !r[key], type: "textarea", save: (v) => patch({ [key]: v || null }) }));
+      editable({ value: r[key] ?? "", display: r[key] ? asList(r[key]!, key === "method") : hint, empty: !r[key], type: "textarea", save: (v) => patch({ [key]: v || null }) }));
     const archive = button({ label: r.archived ? "Unarchive" : "Archive", onClick: () => patch({ archived: r.archived ? 0 : 1 }).catch((e) => alert(e.message)) });
     const del = r.times_logged ? null : button({ label: "Delete", variant: "danger", onClick: async () => {
       if (!confirm(`Delete the recipe ${r.name}? It has never been logged.`)) return;
-      await send("DELETE", `/api/recipes/${id}`).then(() => { location.hash = "#food"; }).catch((e) => alert(e.message));
+      await send("DELETE", `/api/recipes/${id}`).then(() => { location.hash = "#recipes"; }).catch((e) => alert(e.message));
     } });
     const logOne = button({ label: "Log a portion today", variant: "primary", onClick: () => api.log({ food_id: r.food_id, servings: 1, date: todayIso() }).catch((e) => alert(e.message)) });
 
     el.replaceChildren(
-      h("a", { class: "fn-back", href: "#food" }, icon("left", 14), " Food"),
+      h("a", { class: "fn-back", href: "#recipes" }, icon("left", 14), " Recipes"),
       pageHead(r.name, [r.kind, r.portions ? `makes ${num(r.portions)} portion${r.portions === 1 ? "" : "s"}` : null, r.archived ? "archived" : null].filter(Boolean).join(" · ") || undefined),
       section("Details", h("div", { class: "fn-facts" },
         fact("name", "Name"),
@@ -51,6 +51,20 @@ export const RecipeView = (): View => ({
     );
   },
 });
+
+/** One item per line, shown as bullets (or numbered steps). A blank line starts a new list; a line ending in ":" heads the next one. */
+function asList(text: string, ordered: boolean): HTMLElement {
+  const out = h("div", { class: "fn-list" });
+  let list: HTMLElement | null = null;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim().replace(/^([-*•]|\d+[.)])\s+/, "");
+    if (!line) { list = null; continue; }
+    if (line.endsWith(":")) { out.append(h("p", { class: "fn-list-head" }, line.slice(0, -1))); list = null; continue; }
+    if (!list) out.append(list = h(ordered ? "ol" : "ul", {}));
+    list.append(h("li", {}, line));
+  }
+  return out;
+}
 
 const MACROS = [["calories", "Calories", "kcal"], ["protein", "Protein", "g"], ["carbs", "Carbs", "g"], ["fat", "Fat", "g"]] as const;
 const cells = (t: Totals) => MACROS.map(([k, , u]) => (t[k] == null ? "—" : amt(t[k], u)));

@@ -4,7 +4,7 @@ import { h } from "./fmt";
 
 export type EditOpts = {
   value: string | number | null;
-  display: string;
+  display: string | Node;
   type?: "number" | "text" | "date" | "select" | "textarea";
   options?: { value: string; label: string }[];
   placeholder?: string;

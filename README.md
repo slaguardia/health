@@ -27,15 +27,16 @@ is stored and backed up. Every change goes in an activity log.
 - **Check-in (home):** what's waiting on you and where things stand: open care
   to-dos, anything outside range on the latest lab draw, the latest baseline
   week's daily averages against your targets, and your supplement routine.
-- **Food:** baseline weeks. Instead of logging every day, log a week of what you
-  eat now and then (easy when you meal prep) and see that week's daily averages
+- **Food**, in three tabs. **Weeks:** baseline weeks. Instead of logging every day, log a week of what you
+  eat now and then (easy when you meal prep), picking recipe portions for one day
+  or every day of the week, and see that week's daily averages
   against targets you set (calories about 2,400, protein at least 150 g, sodium
   at most 2,300 mg, whatever you choose), each day's totals, and every past
-  baseline week to compare. Your cookbook lives here too: each recipe keeps its
-  ingredients, method and notes, and has a food for one portion, so a week of
+  baseline week to compare. **Recipes:** your cookbook. Each recipe keeps its
+  ingredients, method and notes (shown as lists, one per line), and has a food for one portion, so a week of
   meal prep logs in a tap. Link a recipe's ingredients to saved foods and each
   portion's nutrition is worked out from them. A day's page shows what you ate by meal, editable in
-  place, with one-tap re-logging. Below that, the library of saved foods; each
+  place, with one-tap re-logging. **Saved foods:** the library; each
   food's page shows every value with its source (label photo, USDA, web page or
   typed in) and when it was logged.
 - **Labs:** every marker grouped by panel, charted over time against the range

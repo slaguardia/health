@@ -1,6 +1,6 @@
 import type { View } from "@brainbot/web-toolkit/shell";
 import { button, table } from "@brainbot/web-toolkit/components";
-import { api, send, type Food, type FoodDetail, type Nutrient, type Source, type Week, type WeekSummary } from "../api";
+import { api, send, type Food, type FoodDetail, type Nutrient, type Recipe, type Source, type Week, type WeekSummary } from "../api";
 import { addDays, amt, cap, day, h, num, shortDay, todayIso, weekStart } from "../fmt";
 import { editable, parseNum } from "../edit";
 import { icon } from "../icons";
@@ -12,23 +12,50 @@ import { cookbook } from "./recipe";
 let weekOf: string | null = null;
 let showArchived = false;
 
-/** Baseline weeks (a week of meal prep logged to see what normal looks like), then the library of saved foods. */
+// The Food page's three sub-pages: the weekly estimates, the cookbook they draw on, and every saved food.
+const TABS = [["#food", "Weeks"], ["#recipes", "Recipes"], ["#foods", "Saved foods"]] as const;
+const tabs = (on: string) => h("nav", { class: "fn-tabs", "aria-label": "Food pages" },
+  ...TABS.map(([href, label]) => h("a", { href, class: href === on ? "fn-tab fn-tab-on" : "fn-tab", ...(href === on ? { "aria-current": "page" } : {}) }, label)));
+
+/** Weeks: a week of meal prep logged now and then as a baseline, estimated from recipe portions and saved foods. */
 export const FoodView = (): View => ({
   async mount(el) {
-    const [all, foods, ns, recipes] = await Promise.all([api.weeks(), api.foods(showArchived), api.nutrients(), api.recipes()]);
+    const [all, ns, recipes, foods] = await Promise.all([api.weeks(), api.nutrients(), api.recipes(), api.foods()]);
     const w = await api.week(weekOf ?? all.weeks[0]?.start ?? weekStart(todayIso()));
     el.replaceChildren(
-      pageHead("Food", "Log a week of what you eat now and then, as a baseline. Since you meal prep, a week is mostly the same few meals. Averages count only the days you logged."),
-      ...weekView(w, ns),
+      pageHead("Food", "Log a week of what you eat now and then, as a baseline. Since you meal prep, a week is mostly the same few recipes. Averages count only the days you logged."),
+      tabs("#food"),
+      ...weekView(w, ns, recipes, foods),
       pastWeeks(all.weeks, w.start) ?? "",
-      cookbook(recipes),
+    );
+  },
+});
+
+/** Recipes: the cookbook. Each recipe logs as one portion, which is what the weekly estimates count. */
+export const RecipesView = (): View => ({
+  async mount(el) {
+    el.replaceChildren(
+      pageHead("Food", "Your meal prep. A recipe logs as one portion, so logging a week of prep fills in the estimates on Weeks."),
+      tabs("#recipes"),
+      cookbook(await api.recipes()),
+    );
+  },
+});
+
+/** Saved foods: everything that can be logged, with where each value came from. */
+export const FoodsView = (): View => ({
+  async mount(el) {
+    const [foods, ns] = await Promise.all([api.foods(showArchived), api.nutrients()]);
+    el.replaceChildren(
+      pageHead("Food", "Everything you can log, per serving, with where each value came from."),
+      tabs("#foods"),
       library(foods),
       addFood(ns),
     );
   },
 });
 
-function weekView(w: Week, ns: Nutrient[]): HTMLElement[] {
+function weekView(w: Week, ns: Nutrient[], recipes: Recipe[], foods: Food[]): HTMLElement[] {
   const unit = new Map(ns.map((n) => [n.key, n.unit]));
   const target = new Map(w.targets.map((x) => [x.nutrient, x]));
   const go = (start: string) => { weekOf = start; rerender(); };
@@ -49,6 +76,7 @@ function weekView(w: Week, ns: Nutrient[]): HTMLElement[] {
     h("div", { class: "fn-row fn-controls" }, prev, h("strong", {}, `Week of ${day(w.start)}`), next, now,
       h("span", { class: "fn-muted" }, `${w.days_logged} of 7 days logged`)),
     tiles(avgTile("calories", "Calories", "flame"), avgTile("protein", "Protein", "egg"), avgTile("carbs", "Carbs", "wheat"), avgTile("fat", "Fat", "drop")),
+    logWeek(w, recipes, foods),
     section("The week, day by day", table({
       columns: ["Day", "Calories", "Protein", "Carbs", "Fat"],
       rows: w.days.map((d) => [
@@ -58,6 +86,32 @@ function weekView(w: Week, ns: Nutrient[]): HTMLElement[] {
     })),
     section(h("span", {}, icon("target", 16), " Targets, against this week's daily average"), ...targetRows(w.targets, ns)),
   ];
+}
+
+/** Log into the week shown: a recipe portion (or a saved food), on one day or every day of the week. */
+function logWeek(w: Week, recipes: Recipe[], foods: Food[]): HTMLElement {
+  const live = recipes.filter((r) => !r.archived);
+  const portions = new Set(recipes.map((r) => r.food_id));
+  const others = foods.filter((f) => !portions.has(f.id));
+  const title = h("span", {}, icon("plus", 16), " Log from your recipes");
+  if (!live.length && !others.length) return section(title, h("p", { class: "fn-muted" }, "Add a recipe on the Recipes tab first."));
+  const kcal = (n: Record<string, number | undefined>) => (n.calories != null ? ` · ${num(n.calories)} kcal` : " · no values yet");
+  const what = h("select", { class: "fn-input", "aria-label": "What you ate" },
+    live.length ? h("optgroup", { label: "Recipes, per portion" }, ...live.map((r) => h("option", { value: String(r.food_id) }, r.name + kcal(r.per_portion)))) : null,
+    others.length ? h("optgroup", { label: "Saved foods, per serving" }, ...others.map((f) => h("option", { value: String(f.id) }, f.name + kcal(f.nutrients)))) : null);
+  const today = todayIso();
+  const when = h("select", { class: "fn-input", "aria-label": "Day" },
+    h("option", { value: "all" }, "Every day this week"), ...w.days.map((d) => h("option", { value: d.date }, weekday(d.date))));
+  when.value = w.days.some((d) => d.date === today) ? today : w.start;
+  const count = h("input", { class: "fn-input", inputmode: "decimal", value: "1", size: "4", "aria-label": "Portions" });
+  const add = button({ label: "Log", variant: "primary", onClick: async () => {
+    const servings = parseNum(count.value) ?? 1;
+    const dates = when.value === "all" ? w.days.map((d) => d.date) : [when.value];
+    try { for (const date of dates) await api.log({ food_id: Number(what.value), servings, date }); }
+    catch (e) { alert((e as Error).message); }
+  } });
+  return section(title, h("div", { class: "fn-row fn-addrow" }, what, count, h("span", { class: "fn-muted" }, "portions on"), when, add),
+    h("p", { class: "fn-muted fn-note" }, "\"Every day\" logs it on all seven days, for a breakfast you prep for the whole week. A recipe with no values yet counts as nothing; give it values on its page."));
 }
 
 const weekday = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
@@ -141,11 +195,11 @@ export const FoodDetailView = (): View => ({
     const archive = button({ label: f.archived ? "Unarchive" : "Archive", onClick: () => patch({ archived: f.archived ? 0 : 1 }).catch((e) => alert(e.message)) });
     const del = f.recent_log.length ? null : button({ label: "Delete", variant: "danger", onClick: async () => {
       if (!confirm(`Delete ${f.name}? It has never been logged.`)) return;
-      await send("DELETE", `/api/foods/${id}`).then(() => { location.hash = "#food"; }).catch((e) => alert(e.message));
+      await send("DELETE", `/api/foods/${id}`).then(() => { location.hash = "#foods"; }).catch((e) => alert(e.message));
     } });
     const byId = new Map(f.sources.map((s) => [s.id, s]));
     el.replaceChildren(
-      h("a", { class: "fn-back", href: f.recipe ? `#recipe/${f.recipe.id}` : "#food" }, icon("left", 14), f.recipe ? ` Recipe: ${f.recipe.name}` : " Food"),
+      h("a", { class: "fn-back", href: f.recipe ? `#recipe/${f.recipe.id}` : "#foods" }, icon("left", 14), f.recipe ? ` Recipe: ${f.recipe.name}` : " Saved foods"),
       pageHead(f.name, [f.brand, f.serving_size && `per ${f.serving_size}`, f.archived ? "archived" : null].filter(Boolean).join(" · ") || undefined),
       section("Details", h("div", { class: "fn-facts" },
         text("name", "Name"), text("brand", "Brand"), text("serving_size", "Serving (as printed)"), text("serving_grams", "Grams per serving", true),
