@@ -44,3 +44,11 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   for (const k of kids) if (k !== null && k !== undefined && k !== false) el.append(k);
   return el;
 }
+
+/** "1,234.5" / "142 g" → 1234.5 / 142; "" → null. Throws on junk. */
+export function parseNum(v: string): number | null {
+  if (!v) return null;
+  const n = Number(v.replace(/,/g, "").replace(/\s*(kcal|mcg|mg|g)\s*$/i, "").trim());
+  if (Number.isNaN(n)) throw new Error(`"${v}" isn't a number`);
+  return n;
+}

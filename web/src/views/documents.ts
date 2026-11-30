@@ -2,7 +2,7 @@ import type { View } from "@brainbot/web-toolkit/shell";
 import { button, table } from "@brainbot/web-toolkit/components";
 import { api, send, type Doc } from "../api";
 import { day, h, todayIso } from "../fmt";
-import { editable } from "../edit";
+import { editable } from "@brainbot/web-toolkit/soft";
 import { pageHead, removeBtn, section, withTip } from "../ui";
 import { icon } from "../icons";
 

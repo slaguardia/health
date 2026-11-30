@@ -1,10 +1,9 @@
 import type { View } from "@brainbot/web-toolkit/shell";
 import { button, table } from "@brainbot/web-toolkit/components";
-import { goToSection, sectionMap } from "@brainbot/web-toolkit/soft";
+import { goToSection, sectionMap, editable } from "@brainbot/web-toolkit/soft";
 import { api, send, type LabResult, type Marker, type Range } from "../api";
-import { day, h, num, shortMonth } from "../fmt";
+import { day, h, num, shortMonth, parseNum } from "../fmt";
 import { rangeChart, type RangePoint } from "../chart";
-import { editable, parseNum } from "../edit";
 import { icon } from "../icons";
 import { muted, pageHead, removeBtn, section, tile, tiles } from "../ui";
 import { MARKER_INFO, type MarkerInfo } from "../marker-info";

@@ -1,8 +1,8 @@
 import type { View } from "@brainbot/web-toolkit/shell";
 import { button, table } from "@brainbot/web-toolkit/components";
 import { api, send, type Food, type FoodDetail, type Nutrient, type Recipe, type Source, type Week, type WeekSummary } from "../api";
-import { addDays, amt, cap, day, h, num, shortDay, todayIso, weekStart } from "../fmt";
-import { editable, parseNum } from "../edit";
+import { addDays, amt, cap, day, h, num, shortDay, todayIso, weekStart, parseNum } from "../fmt";
+import { editable } from "@brainbot/web-toolkit/soft";
 import { icon } from "../icons";
 import { muted, pageHead, pageTabs, section, tile, tiles, withTip } from "../ui";
 import { DIRECTION, targetRows } from "./today";

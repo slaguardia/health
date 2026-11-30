@@ -1,8 +1,8 @@
 import type { View } from "@brainbot/web-toolkit/shell";
 import { button, table } from "@brainbot/web-toolkit/components";
 import { api, send, type Food, type Recipe, type RecipeDetail, type Totals } from "../api";
-import { amt, day, h, num, todayIso } from "../fmt";
-import { editable, parseNum } from "../edit";
+import { amt, day, h, num, todayIso, parseNum } from "../fmt";
+import { editable } from "@brainbot/web-toolkit/soft";
 import { icon } from "../icons";
 import { grid2, muted, pageHead, removeBtn, section } from "../ui";
 import { macros } from "./today";
