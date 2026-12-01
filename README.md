@@ -39,7 +39,8 @@ pages are a bottom tab bar. Pages rise in and charts draw in, unless the system 
   ingredients, method and notes (shown as lists, one per line), and has a food for one portion, so a week of
   meal prep logs in a tap. Link a recipe's ingredients to saved foods and each
   portion's nutrition is worked out from them. A day's page shows what you ate by meal, editable in
-  place, with one-tap re-logging. **Saved foods:** the library; each
+  place, with one-tap re-logging. **Saved foods:** the library of single foods
+  logged by the serving (bars, fruit, snacks; recipe portions stay under Recipes); each
   food's page shows every value with its source (label photo, USDA, web page or
   typed in) and when it was logged.
 - **Labs:** every marker grouped by panel (filter to those outside range; a section map beside the panels on wide screens lights the one in view and counts what is outside range in each, and a jump menu does the same on a phone), charted over time against the range

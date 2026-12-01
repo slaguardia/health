@@ -40,14 +40,16 @@ export const RecipesView = (): View => ({
   },
 });
 
-/** Saved foods: everything that can be logged, with where each value came from. */
+/** Saved foods: single foods logged by the serving, with where each value came from. A recipe's
+ *  portion is a food too (that's how meal prep logs), but it lives on the Recipes tab, not here. */
 export const FoodsView = (): View => ({
   async mount(el) {
-    const [foods, ns] = await Promise.all([api.foods(showArchived), api.nutrients()]);
+    const [foods, ns, recipes] = await Promise.all([api.foods(showArchived), api.nutrients(), api.recipes(true)]);
+    const portions = new Set(recipes.map((r) => r.food_id));
     el.replaceChildren(
-      pageHead("Saved foods", "Everything you can log, per serving, with where each value came from."),
+      pageHead("Saved foods", "Single foods you log by the serving, like bars, fruit and snacks, with where each value came from. Meal prep lives in Recipes."),
       tabs("#foods"),
-      library(foods),
+      library(foods.filter((f) => !portions.has(f.id))),
       addFood(ns),
     );
   },
