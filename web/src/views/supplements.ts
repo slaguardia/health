@@ -2,8 +2,7 @@ import type { View } from "@brainbot/web-toolkit/shell";
 import { button, table } from "@brainbot/web-toolkit/components";
 import { api, send, type RoutineSection, type SectionColor, type Supplement } from "../api";
 import { day, h } from "../fmt";
-import { editable } from "@brainbot/web-toolkit/soft";
-import { pageHead, pageTabs, removeBtn, section } from "../ui";
+import { editable, pageHead, pageTabs, removeBtn, section } from "@brainbot/web-toolkit/soft";
 import { icon } from "../icons";
 
 const TABS = [["#supplements", "Routine"], ["#supplements/bank", "Bank"]] as const;

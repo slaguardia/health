@@ -2,9 +2,8 @@ import type { View } from "@brainbot/web-toolkit/shell";
 import { button, table } from "@brainbot/web-toolkit/components";
 import { api, send, type Food, type FoodDetail, type Nutrient, type Recipe, type Source, type Week, type WeekSummary } from "../api";
 import { addDays, amt, cap, day, h, num, shortDay, todayIso, weekStart, parseNum } from "../fmt";
-import { editable } from "@brainbot/web-toolkit/soft";
+import { editable, muted, pageHead, pageTabs, section, tile, tiles, withTip } from "@brainbot/web-toolkit/soft";
 import { icon } from "../icons";
-import { muted, pageHead, pageTabs, section, tile, tiles, withTip } from "../ui";
 import { DIRECTION, targetRows } from "./today";
 import { cookbook } from "./recipe";
 
@@ -67,7 +66,7 @@ function weekView(w: Week, ns: Nutrient[], recipes: Recipe[], foods: Food[]): HT
   now?.addEventListener("click", () => go(thisWeek));
   const avgTile = (key: string, label: string, ic: string) => {
     const tg = target.get(key);
-    return tile({ label: `${label}, daily average`, value: w.days_logged ? amt(w.average[key] ?? 0, unit.get(key) ?? "") : "—", icon: ic,
+    return tile({ label: `${label}, daily average`, value: w.days_logged ? amt(w.average[key] ?? 0, unit.get(key) ?? "") : "—", icon: icon(ic),
       sub: tg ? `target ${DIRECTION[tg.direction]} ${amt(tg.amount, tg.unit)}` : undefined, tone: "accent" });
   };
   const f = (t: Record<string, number> | null, k: string) => (t ? amt(t[k] ?? 0, unit.get(k) ?? "") : "—");

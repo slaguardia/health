@@ -2,9 +2,8 @@ import type { View } from "@brainbot/web-toolkit/shell";
 import { button } from "@brainbot/web-toolkit/components";
 import { api, send, type Direction, type Entry, type Food, type Meal, type Nutrient, type Overview, type Progress } from "../api";
 import { addDays, amt, cap, day, h, longDay, num, todayIso, weekStart, parseNum } from "../fmt";
-import { editable } from "@brainbot/web-toolkit/soft";
+import { editable, progress, removeBtn, section, tile, tiles, type Tone } from "@brainbot/web-toolkit/soft";
 import { icon } from "../icons";
-import { progress, removeBtn, section, tile, tiles, type Tone } from "../ui";
 
 export const MEALS: Meal[] = ["breakfast", "lunch", "dinner", "snack"];
 export const DIRECTION: Record<Direction, string> = { at_least: "at least", at_most: "at most", about: "about" };
@@ -33,7 +32,7 @@ export const DayView = (): View => ({
         dayNav(date)),
       tiles(...MAIN.map((m) => {
         const t = target.get(m.key);
-        return tile({ label: name.get(m.key) ?? cap(m.key), value: amt(o.totals[m.key] ?? 0, unit.get(m.key) ?? ""), icon: m.icon, tone: m.tone,
+        return tile({ label: name.get(m.key) ?? cap(m.key), value: amt(o.totals[m.key] ?? 0, unit.get(m.key) ?? ""), icon: icon(m.icon), tone: m.tone,
           sub: t ? `${DIRECTION[t.direction]} ${amt(t.amount, t.unit)}` : "no target" });
       })),
       section(h("span", {}, icon("apple", 16), " Eaten"), ...eaten(d.entries)),

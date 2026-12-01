@@ -77,9 +77,10 @@ ingredients only to foods with real sources; never guess amounts.
   number: intake, target progress, trends, range status; keep math here, not in
   the PWA), `backup.ts`, `store.ts`. Schema changes are a new numbered file in
   `backend/migrations/` (never edit an applied one).
-- PWA: `web/src/views/*.ts`, one per nav page (plus food and marker detail);
-  `chart.ts` (SVG charts; click-to-edit is `editable` from `@brainbot/web-toolkit/soft`), `ui.ts`, `fmt.ts`. Theme
-  only through the toolkit's CSS variables. No UI/chart frameworks.
+- PWA: `web/src/views/*.ts`, one per nav page (plus food and marker detail), plus
+  `fmt.ts` and `icons.ts`. Page pieces, charts and click-to-edit come from
+  `@brainbot/web-toolkit/soft`. Theme only through the toolkit's CSS variables.
+  No UI/chart frameworks.
 - Live refresh is automatic: any API write emits `changed`, and the open page
   re-renders the current view.
 

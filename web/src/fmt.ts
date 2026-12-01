@@ -36,14 +36,7 @@ export const addDays = (iso: string, n: number) => {
 export const weekStart = (iso: string) => addDays(iso, -((new Date(`${iso}T12:00:00`).getDay() + 6) % 7));
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function h<K extends keyof HTMLElementTagNameMap>(
-  tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string | null | undefined | false)[]
-): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  for (const k of kids) if (k !== null && k !== undefined && k !== false) el.append(k);
-  return el;
-}
+export { h } from "@brainbot/web-toolkit/soft";
 
 /** "1,234.5" / "142 g" → 1234.5 / 142; "" → null. Throws on junk. */
 export function parseNum(v: string): number | null {

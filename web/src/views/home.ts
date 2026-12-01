@@ -1,8 +1,8 @@
 import type { View } from "@brainbot/web-toolkit/shell";
+import { grid2 as grid, list, muted, section, tile, tiles } from "@brainbot/web-toolkit/soft";
 import { api, type CareTodo, type Overview, type RoutineSection, type Supplement, type Target, type WeekSummary } from "../api";
 import { amt, day, h, longDay, num, shortDay, todayIso } from "../fmt";
 import { icon } from "../icons";
-import { grid2 as grid, list, muted, section, tile, tiles } from "../ui";
 import { DIRECTION } from "./today";
 
 /** Cards keep their own height here, so a long labs list doesn't stretch the card beside it. */
@@ -32,13 +32,13 @@ export const HomeView = (): View => ({
       h("header", { class: "fn-hello" },
         h("div", {}, h("p", { class: "fn-date" }, longDay(todayIso())), h("h1", {}, `${greeting()} 👋`), h("p", { class: "fn-lede" }, lede))),
       tiles(
-        tile({ label: "Care to-dos", value: String(open.length), icon: "check", tone: "accent",
+        tile({ label: "Care to-dos", value: String(open.length), icon: icon("check"), tone: "accent",
           sub: `${open.filter((t) => t.status === "waiting").length} waiting on someone` }),
-        tile({ label: "Labs outside range", value: o.latest_draw ? String(out) : "—", icon: "flask", tone: out ? "no" : "yes",
+        tile({ label: "Labs outside range", value: o.latest_draw ? String(out) : "—", icon: icon("flask"), tone: out ? "no" : "yes",
           sub: o.latest_draw ? `of ${o.latest_draw.results}, ${day(o.latest_draw.drawn_on)}` : "no labs yet" }),
-        tile({ label: "Baseline week", value: last ? `${last.days_logged}/7` : "—", icon: "apple", tone: "link",
+        tile({ label: "Baseline week", value: last ? `${last.days_logged}/7` : "—", icon: icon("apple"), tone: "link",
           sub: last ? `days logged, week of ${shortDay(last.start)}` : "log a week of meal prep" }),
-        tile({ label: "Supplements", value: String(taking.length), icon: "pill", tone: "maybe",
+        tile({ label: "Supplements", value: String(taking.length), icon: icon("pill"), tone: "maybe",
           sub: `taking${supps.some((s) => s.status === "planned") ? `, ${supps.filter((s) => s.status === "planned").length} not started` : ""}` }),
       ),
       grid2(

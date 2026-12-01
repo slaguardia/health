@@ -2,9 +2,8 @@ import type { View } from "@brainbot/web-toolkit/shell";
 import { button } from "@brainbot/web-toolkit/components";
 import { api, send, type CareTodo, type Memory } from "../api";
 import { day, h } from "../fmt";
-import { editable } from "@brainbot/web-toolkit/soft";
+import { editable, pageHead, removeBtn, section } from "@brainbot/web-toolkit/soft";
 import { icon } from "../icons";
-import { pageHead, removeBtn, section } from "../ui";
 
 const SECTIONS: { key: string; label: string; hint: string; long?: boolean }[] = [
   { key: "name", label: "What to call you", hint: "A first name or nickname is enough" },

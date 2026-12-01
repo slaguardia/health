@@ -2,8 +2,7 @@ import type { View } from "@brainbot/web-toolkit/shell";
 import { button, table } from "@brainbot/web-toolkit/components";
 import { api, send, type Doc } from "../api";
 import { day, h, todayIso } from "../fmt";
-import { editable } from "@brainbot/web-toolkit/soft";
-import { pageHead, removeBtn, section, withTip } from "../ui";
+import { editable, pageHead, removeBtn, section, withTip } from "@brainbot/web-toolkit/soft";
 import { icon } from "../icons";
 
 const TYPES = ["Nutrition label", "Lab report", "Other"];

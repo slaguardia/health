@@ -1,11 +1,9 @@
 import type { View } from "@brainbot/web-toolkit/shell";
 import { button, table } from "@brainbot/web-toolkit/components";
-import { goToSection, sectionMap, editable } from "@brainbot/web-toolkit/soft";
+import { goToSection, sectionMap, editable, rangeChart, type RangePoint, muted, pageHead, removeBtn, section, tile, tiles } from "@brainbot/web-toolkit/soft";
 import { api, send, type LabResult, type Marker, type Range } from "../api";
 import { day, h, num, shortMonth, parseNum } from "../fmt";
-import { rangeChart, type RangePoint } from "../chart";
 import { icon } from "../icons";
-import { muted, pageHead, removeBtn, section, tile, tiles } from "../ui";
 import { MARKER_INFO, type MarkerInfo } from "../marker-info";
 
 const DISCLAIMER = "Each result is shown against the reference range printed on its own report, and flagged when it falls outside it. Each marker also has general background with its sources: what it measures, how much is inherited, and what it's read with. That describes the test, not your result.";
@@ -38,9 +36,9 @@ export const LabsView = (): View => ({
     el.replaceChildren(
       pageHead("Labs", DISCLAIMER),
       tiles(
-        tile({ label: "Latest draw", value: last ? day(last.drawn_on) : "—", icon: "flask", tone: "link", sub: last ? `${last.lab || "Lab not recorded"} · ${last.results} results` : undefined }),
-        tile({ label: "Outside the report's range", value: String(last?.out_of_range.length ?? 0), icon: "bell", tone: last?.out_of_range.length ? "no" : "yes", sub: "in the latest draw" }),
-        tile({ label: "Markers tracked", value: String(markers.filter((m) => m.count).length), icon: "list", tone: "accent", sub: `${draws.length} draw${draws.length === 1 ? "" : "s"} on file` }),
+        tile({ label: "Latest draw", value: last ? day(last.drawn_on) : "—", icon: icon("flask"), tone: "link", sub: last ? `${last.lab || "Lab not recorded"} · ${last.results} results` : undefined }),
+        tile({ label: "Outside the report's range", value: String(last?.out_of_range.length ?? 0), icon: icon("bell"), tone: last?.out_of_range.length ? "no" : "yes", sub: "in the latest draw" }),
+        tile({ label: "Markers tracked", value: String(markers.filter((m) => m.count).length), icon: icon("list"), tone: "accent", sub: `${draws.length} draw${draws.length === 1 ? "" : "s"} on file` }),
       ),
       labBar([...panels.keys()], tracked.length, outCount),
       // The panels, with a section map beside them on wide screens.

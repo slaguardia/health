@@ -21,9 +21,6 @@
 .fn-draw b { color: var(--fg); }
 
 /* target line on daily bars, range bands and out-of-range dots on lab charts */
-.fn-target { stroke: var(--maybe); stroke-width: 1.5; stroke-dasharray: 5 5; }
-.fn-range { fill: color-mix(in srgb, var(--yes) 13%, transparent); }
-.fn-dot-out { stroke: color-mix(in srgb, var(--no) 40%, var(--card)); stroke-width: 4; }
 .fn-legendline { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 12px 0 0; font-size: 13px; }
 .fn-legendline + .fn-note { margin: 10px 0 0; }
 .fn-unitnote { padding: 0 0 10px; }
