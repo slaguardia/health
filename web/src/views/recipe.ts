@@ -127,7 +127,7 @@ export function cookbook(list: Recipe[]): HTMLElement {
         const log = h("button", { class: "fn-x fn-plus", title: `Log a portion of ${r.name} today`, "aria-label": `Log a portion of ${r.name} today` }, icon("plus", 15));
         log.addEventListener("click", () => api.log({ food_id: r.food_id, servings: 1, date: todayIso() }).catch((e) => alert(e.message)));
         return [
-          h("div", {}, h("a", { href: `#recipe/${r.id}` }, r.name), r.summary ? h("small", { class: "fn-sub fn-clamp" }, r.summary) : null),
+          h("a", { href: `#recipe/${r.id}` }, r.name),
           r.kind ?? "—", r.portions ? num(r.portions) : "—",
           Object.keys(r.per_portion).length ? macros(r.per_portion) : muted("No values yet"),
           log,
