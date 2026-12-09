@@ -4,7 +4,7 @@ import "@brainbot/web-toolkit/soft.css";
 import "./style.css";
 import type { View } from "@brainbot/web-toolkit/shell";
 import { softApp } from "@brainbot/web-toolkit/soft";
-import { registerSW } from "@brainbot/web-toolkit/pwa";
+import { registerSW, watchForUpdates } from "@brainbot/web-toolkit/pwa";
 import { DayView } from "./views/today";
 import { HomeView } from "./views/home";
 import { FoodDetailView, FoodsView, FoodView, RecipesView } from "./views/food";
@@ -59,6 +59,7 @@ const { rerender } = softApp(routes, {
   ],
 });
 registerSW();
+watchForUpdates();
 startLive(rerender);
 // A view's own controls (a chart's window or nutrient) ask for a redraw the same way.
 window.addEventListener("fn-rerender", () => rerender().catch((e) => console.error(e)));
